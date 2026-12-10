@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Comprehensive Auto Insurance Policy",
+  "description": "Schema for extracting structured data from comprehensive auto insurance policy documents",
+  "type": "object",
+  "properties": {
+    "policy_info": {
+      "type": "object",
+      "properties": {
+        "policy_type": { "type": "string" },
+        "coverage_category": { "type": "string" },
+        "policy_code": { "type": "string" }
+      }
+    },
+    "covered_perils": {
+      "type": "object",
+      "properties": {
+        "collision": { "type": "array", "items": { "type": "string" } },
+        "comprehensive": { "type": "array", "items": { "type": "string" } },
+        "liability": { "type": "array", "items": { "type": "string" } },
+        "medical_payments": { "type": "array", "items": { "type": "string" } },
+        "uninsured_underinsured_motorist": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "coverage_limits": {
+      "type": "object",
+      "properties": {
+        "standard": {
+          "type": "object",
+          "properties": {
+            "collision_per_incident": { "type": "string" },
+            "comprehensive_per_incident": { "type": "string" },
+            "bodily_injury_per_person": { "type": "string" },
+            "bodily_injury_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" },
+            "medical_payments_per_person": { "type": "string" },
+            "uninsured_motorist_per_person": { "type": "string" },
+            "uninsured_motorist_per_accident": { "type": "string" }
+          }
+        },
+        "premium": {
+          "type": "object",
+          "properties": {
+            "collision_per_incident": { "type": "string" },
+            "comprehensive_per_incident": { "type": "string" },
+            "bodily_injury_per_person": { "type": "string" },
+            "bodily_injury_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" },
+            "medical_payments_per_person": { "type": "string" }
+          }
+        }
+      }
+    },
+    "deductibles": {
+      "type": "object",
+      "properties": {
+        "collision": { "type": "string" },
+        "comprehensive": { "type": "string" },
+        "glass": { "type": "string" },
+        "available_options": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "exclusions": {
+      "type": "object",
+      "properties": {
+        "general": { "type": "array", "items": { "type": "string" } },
+        "specific": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "additional_benefits": {
+      "type": "object",
+      "properties": {
+        "rental_car": {
+          "type": "object",
+          "properties": {
+            "daily_limit": { "type": "string" },
+            "max_days": { "type": "integer" },
+            "details": { "type": "string" }
+          }
+        },
+        "roadside_assistance": { "type": "array", "items": { "type": "string" } },
+        "gap_coverage": { "type": "string" }
+      }
+    },
+    "claims_process": {
+      "type": "object",
+      "properties": {
+        "immediate_steps": { "type": "array", "items": { "type": "string" } },
+        "required_documentation": { "type": "array", "items": { "type": "string" } },
+        "settlement_basis": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "premium_factors": {
+      "type": "object",
+      "properties": {
+        "rating_factors": { "type": "array", "items": { "type": "string" } },
+        "discounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "percentage": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "policy_terms": {
+      "type": "object",
+      "properties": {
+        "period": { "type": "string" },
+        "payment_options": { "type": "array", "items": { "type": "string" } },
+        "coverage_territory": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "special_provisions": {
+      "type": "object",
+      "properties": {
+        "new_vehicle_replacement": { "type": "string" },
+        "oem_parts": { "type": "string" },
+        "diminished_value": { "type": "string" }
+      }
+    }
+  }
+}

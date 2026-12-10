@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?><environmentvariabledefinition schemaname="qih_OCRStructuredEndpoint">
+  <defaultvalue/>
+  <description default="Structured OCR endpoint that accepts multipart file and schema fields.">
+    <label description="Configure in the receiving environment; see rebuild runbook." languagecode="1033"/>
+  </description>
+  <displayname default="OCR Structured Endpoint">
+    <label description="OCR Structured Endpoint" languagecode="1033"/>
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

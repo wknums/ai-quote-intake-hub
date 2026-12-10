@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Motorcycle Insurance Policy",
+  "description": "Schema for extracting structured data from motorcycle insurance policy documents",
+  "type": "object",
+  "properties": {
+    "policy_info": {
+      "type": "object",
+      "properties": {
+        "policy_type": { "type": "string" },
+        "coverage_category": { "type": "string" },
+        "policy_code": { "type": "string" }
+      }
+    },
+    "covered_vehicles": {
+      "type": "object",
+      "properties": {
+        "eligible_types": { "type": "array", "items": { "type": "string" } },
+        "engine_size_classifications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "class": { "type": "string" },
+              "range": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "coverage_components": {
+      "type": "object",
+      "properties": {
+        "liability": { "type": "array", "items": { "type": "string" } },
+        "collision": { "type": "array", "items": { "type": "string" } },
+        "comprehensive": { "type": "array", "items": { "type": "string" } },
+        "medical_payments": { "type": "array", "items": { "type": "string" } },
+        "uninsured_underinsured_motorist": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "motorcycle_specific_coverages": {
+      "type": "object",
+      "properties": {
+        "custom_parts_and_equipment": { "type": "array", "items": { "type": "string" } },
+        "roadside_assistance": { "type": "array", "items": { "type": "string" } },
+        "riding_gear": { "type": "array", "items": { "type": "string" } },
+        "trailer_coverage": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "coverage_limits": {
+      "type": "object",
+      "properties": {
+        "standard": {
+          "type": "object",
+          "properties": {
+            "bodily_injury_per_person": { "type": "string" },
+            "bodily_injury_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" },
+            "medical_payments_per_person": { "type": "string" },
+            "uninsured_motorist_per_person": { "type": "string" },
+            "uninsured_motorist_per_accident": { "type": "string" },
+            "custom_parts_and_equipment": { "type": "string" }
+          }
+        },
+        "enhanced": {
+          "type": "object",
+          "properties": {
+            "bodily_injury_per_person": { "type": "string" },
+            "bodily_injury_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" },
+            "medical_payments_per_person": { "type": "string" },
+            "custom_parts_and_equipment": { "type": "string" }
+          }
+        },
+        "deductibles": {
+          "type": "object",
+          "properties": {
+            "collision_options": { "type": "array", "items": { "type": "string" } },
+            "comprehensive_options": { "type": "array", "items": { "type": "string" } },
+            "custom_equipment_options": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "specialized_endorsements": {
+      "type": "object",
+      "properties": {
+        "track_day": { "type": "array", "items": { "type": "string" } },
+        "off_road": { "type": "array", "items": { "type": "string" } },
+        "touring_and_travel": { "type": "array", "items": { "type": "string" } },
+        "antique_and_classic": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "risk_factors": {
+      "type": "object",
+      "properties": {
+        "rider_related": { "type": "array", "items": { "type": "string" } },
+        "motorcycle_related": { "type": "array", "items": { "type": "string" } },
+        "usage_factors": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "safety_discounts": {
+      "type": "object",
+      "properties": {
+        "safety_courses": { "type": "array", "items": { "type": "string" } },
+        "safety_equipment": { "type": "array", "items": { "type": "string" } },
+        "multi_policy": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "claims_process": {
+      "type": "object",
+      "properties": {
+        "accident_response_steps": { "type": "array", "items": { "type": "string" } },
+        "motorcycle_specific_considerations": { "type": "array", "items": { "type": "string" } },
+        "theft_claims": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "exclusions": {
+      "type": "object",
+      "properties": {
+        "standard": { "type": "array", "items": { "type": "string" } },
+        "motorcycle_specific": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "additional_benefits": {
+      "type": "object",
+      "properties": {
+        "replacement_cost": { "type": "array", "items": { "type": "string" } },
+        "trip_interruption": { "type": "array", "items": { "type": "string" } },
+        "accessory_enhancements": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "seasonal_considerations": {
+      "type": "object",
+      "properties": {
+        "winter_storage_discounts": { "type": "array", "items": { "type": "string" } },
+        "year_round_riding": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

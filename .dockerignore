@@ -1,0 +1,11 @@
+# Deny by default; runtime images never include repository exports or local environments.
+**
+!requirements-container.txt
+!api/
+!api/*.py
+!api/requirements.txt
+!ui/
+!ui/*.py
+!ui/requirements.txt
+!schemas/
+!schemas/*.json

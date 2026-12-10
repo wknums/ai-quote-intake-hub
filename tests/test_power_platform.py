@@ -1,0 +1,349 @@
+"""Offline tests: no tenant access, network calls, real mail or third-party packages."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+import unittest
+import zipfile
+from xml.etree import ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "power-platform"
+SOURCE = PACKAGE / "source"
+SPEC = importlib.util.spec_from_file_location("quote_solution_packaging", PACKAGE / "scripts/package_solution.py")
+assert SPEC is not None and SPEC.loader is not None
+PACKER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PACKER)
+
+
+def all_values(value):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            yield key
+            yield from all_values(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from all_values(child)
+    else:
+        yield value
+
+
+class PowerPlatformSourceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.custom = ET.parse(SOURCE / "customizations.xml").getroot()
+        cls.solution = ET.parse(SOURCE / "solution.xml").getroot()
+        cls.flows = [json.loads(p.read_bytes()) for p in sorted((SOURCE / "Workflows").glob("*.json"))]
+        cls.env = {
+            ET.parse(p).getroot().attrib["schemaname"]: ET.parse(p).getroot()
+            for p in (SOURCE / "environmentvariabledefinitions").rglob("*.xml")
+        }
+
+    def test_every_source_member_is_parseable_and_expected(self):
+        files = [p for p in SOURCE.rglob("*") if p.is_file()]
+        self.assertEqual(len(files), 16)
+        for file in files:
+            with self.subTest(member=file.relative_to(SOURCE).as_posix()):
+                self.assertIn(file.suffix, (".xml", ".xaml", ".json"))
+                if file.suffix == ".json":
+                    json.loads(file.read_bytes())
+                else:
+                    ET.fromstring(file.read_bytes())
+        json.loads((PACKAGE / "blueprints/http-actions.json").read_bytes())
+        json.loads((PACKAGE / "schemas/motor-fleet-schedule.schema.json").read_bytes())
+
+    def test_component_inventory_is_honest(self):
+        entities = self.custom.findall("Entities/Entity")
+        self.assertEqual(len(entities), 3)
+        self.assertEqual(sum(len(e.findall(".//systemform")) for e in entities), 8)
+        self.assertEqual(sum(len(e.findall(".//savedquery")) for e in entities), 26)
+        self.assertEqual(len(self.custom.findall("EntityRelationships/EntityRelationship")), 19)
+        self.assertEqual(len(self.flows), 3)
+        self.assertEqual(len(self.custom.findall("AppModules/AppModule")), 1)
+        self.assertEqual(len(self.custom.findall("AppModuleSiteMaps/AppModuleSiteMap")), 1)
+        self.assertFalse(self.custom.findall(".//CanvasApp"))
+        self.assertFalse(self.custom.findall("Roles/Role"))
+        self.assertEqual(self.custom.findtext("AppModules/AppModule/UniqueName"), "qih_QuoteIntakeHub")
+        self.assertEqual(self.solution.findtext("SolutionManifest/Managed"), "0")
+
+    def test_workflows_are_off_and_cloud_roots_are_fail_closed(self):
+        workflows = self.custom.findall("Workflows/Workflow")
+        self.assertEqual(len(workflows), 4)
+        for workflow in workflows:
+            self.assertEqual(workflow.findtext("StateCode"), "0")
+            self.assertEqual(workflow.findtext("StatusCode"), "1")
+        for flow in self.flows:
+            actions = flow["properties"]["definition"]["actions"]
+            guard = actions[PACKER.GUARD]
+            self.assertEqual(guard["type"], "Terminate")
+            self.assertEqual(guard["inputs"]["runStatus"], "Failed")
+            roots = [(n, a) for n, a in actions.items() if not a.get("runAfter")]
+            self.assertEqual([n for n, _ in roots], [PACKER.GUARD])
+            self.assertTrue(any(PACKER.GUARD in a.get("runAfter", {}) for a in actions.values()))
+
+    def test_no_legacy_auth_actions_or_credential_variables(self):
+        credential = re.compile(r"(client.?secret|api.?key|ocrkey|mctenantid|mcclientid|foundryaudience)", re.I)
+        self.assertFalse(any(credential.search(name) for name in self.env))
+        for flow in self.flows:
+            definition = flow["properties"]["definition"]
+            self.assertFalse(any(credential.search(name) for name in definition["parameters"]))
+            for _, action in PACKER.walk_actions(definition["actions"]):
+                self.assertNotEqual(action["type"], "Http")
+                inputs = action.get("inputs", {})
+                if not isinstance(inputs, dict):
+                    continue
+                self.assertFalse(isinstance(inputs.get("authentication"), dict))
+                headers = inputs.get("headers", inputs.get("parameters", {}).get("headers", {}))
+                self.assertFalse(any(k.lower() in ("authorization", "api-key", "x-api-key") for k in headers))
+        self.assertFalse(self.custom.findall(".//AppModuleRoleMaps"))
+
+    def test_deployment_defaults_are_empty_and_no_values_exported(self):
+        allowed = {"qih_DemoRatePercent", "qih_ConfidenceThreshold", "qih_MotorFleetScheduleSchema"}
+        self.assertEqual(len(self.env), 8)
+        for name, env in self.env.items():
+            self.assertFalse(env.findall(".//environmentvariablevalue"))
+            if name not in allowed:
+                self.assertFalse(env.findtext("defaultvalue"))
+        for flow in self.flows:
+            for parameter in flow["properties"]["definition"]["parameters"].values():
+                name = parameter.get("metadata", {}).get("schemaName")
+                if name and name not in allowed:
+                    self.assertFalse(parameter.get("defaultValue"))
+                if name:
+                    self.assertIn(name, self.env)
+            for trigger in flow["properties"]["definition"]["triggers"].values():
+                self.assertNotIn("subscriptionRequest/name", trigger.get("inputs", {}).get("parameters", {}))
+        publisher = self.solution.find("SolutionManifest/Publisher")
+        self.assertEqual(publisher.findtext("CustomizationPrefix"), "qih")
+        for tag in ("EMailAddress", "SupportingWebsiteUrl"):
+            self.assertFalse(publisher.findtext(tag))
+        self.assertFalse(any(n.text for a in publisher.findall(".//Address")
+                             for n in a if n.tag != "AddressNumber"))
+
+    def test_connection_reference_closure(self):
+        refs = {
+            r.attrib["connectionreferencelogicalname"]: r.findtext("connectorid")
+            for r in self.custom.findall("connectionreferences/connectionreference")
+        }
+        self.assertEqual(len(refs), 5)
+        self.assertTrue(refs["qih_http_api"].endswith("/shared_webcontents"))
+        for flow in self.flows:
+            references = flow["properties"]["connectionReferences"]
+            for ref in references.values():
+                logical = ref["connection"]["connectionReferenceLogicalName"]
+                self.assertIn(logical, refs)
+                self.assertEqual(refs[logical].split("/")[-1], ref["api"]["name"])
+                self.assertEqual(set(ref["connection"]), {"connectionReferenceLogicalName"})
+            definition = flow["properties"]["definition"]
+            all_actions = list(PACKER.walk_actions(definition["actions"])) + list(definition["triggers"].items())
+            for _, action in all_actions:
+                inputs = action.get("inputs", {})
+                if not isinstance(inputs, dict) or "host" not in inputs:
+                    continue
+                host = inputs["host"]
+                self.assertIn(host["connectionName"], references)
+                api = references[host["connectionName"]]["api"]["name"]
+                self.assertTrue(host["apiId"].endswith("/" + api))
+
+    def test_component_and_file_reference_closure(self):
+        names = {e.findtext("Name").lower() for e in self.custom.findall("Entities/Entity")}
+        workflow_ids = {w.attrib["WorkflowId"].lower() for w in self.custom.findall("Workflows/Workflow")}
+        for component in self.solution.findall(".//RootComponent"):
+            kind = component.attrib["type"]
+            if kind == "1":
+                self.assertIn(component.attrib["schemaName"].lower(), names)
+            elif kind == "29":
+                self.assertIn(component.attrib["id"].lower(), workflow_ids)
+            elif kind in ("62", "80"):
+                self.assertEqual(component.attrib["schemaName"], "qih_QuoteIntakeHub")
+        for node in self.custom.iter():
+            if node.tag in ("JsonFileName", "XamlFileName", "FormulaDefinitionFileName"):
+                self.assertTrue((SOURCE / node.text.lstrip("/")).is_file())
+            if node.tag in ("ReferencingEntityName", "ReferencedEntityName", "PrimaryEntity"):
+                if node.text and node.text.lower().startswith("qih_"):
+                    self.assertIn(node.text.lower(), names)
+        actual = {p.relative_to(SOURCE).as_posix() for p in (SOURCE / "Workflows").iterdir()}
+        referenced = {n.text.lstrip("/") for w in self.custom.findall("Workflows/Workflow")
+                      for n in w if n.tag in ("JsonFileName", "XamlFileName")}
+        self.assertEqual(actual, referenced)
+        sitemap = self.custom.find("AppModuleSiteMaps/AppModuleSiteMap")
+        self.assertEqual(sitemap.findtext("SiteMapUniqueName"), "qih_QuoteIntakeHub")
+        for subarea in sitemap.findall(".//SubArea"):
+            self.assertIn(subarea.attrib["Entity"].lower(), names)
+
+    def test_flow_dataverse_field_and_entity_sets_exist(self):
+        entities = self.custom.findall("Entities/Entity")
+        sets = {
+            e.findtext(".//EntitySetName").lower(): {
+                a.findtext("LogicalName").lower()
+                for a in e.findall("EntityInfo/entity/attributes/attribute") if a.findtext("LogicalName")
+            } for e in entities
+        }
+        for flow in self.flows:
+            actions = flow["properties"]["definition"]["actions"]
+            for _, action in PACKER.walk_actions(actions):
+                inputs = action.get("inputs", {})
+                if not isinstance(inputs, dict):
+                    continue
+                parameters = inputs.get("parameters", {})
+                entity = parameters.get("entityName", "")
+                if entity.startswith("qih_"):
+                    self.assertIn(entity, sets)
+                    for field in parameters:
+                        if field.startswith("item/qih_"):
+                            logical = field.split("/", 1)[1].split("@", 1)[0].lower()
+                            self.assertIn(logical, sets[entity])
+
+    def test_run_after_and_action_expression_reference_closure(self):
+        def verify_siblings(actions):
+            for action in actions.values():
+                self.assertTrue(set(action.get("runAfter", {})).issubset(actions))
+                verify_siblings(action.get("actions", {}))
+                verify_siblings(action.get("else", {}).get("actions", {}))
+                for case in action.get("cases", {}).values():
+                    verify_siblings(case.get("actions", {}))
+                verify_siblings(action.get("default", {}).get("actions", {}))
+
+        for flow in self.flows:
+            definition = flow["properties"]["definition"]
+            verify_siblings(definition["actions"])
+            names = {name for name, _ in PACKER.walk_actions(definition["actions"])}
+            for _, action in PACKER.walk_actions(definition["actions"]):
+                self.assertTrue(set(action.get("runAfter", {})).issubset(names))
+            for value in all_values(definition):
+                if isinstance(value, str):
+                    for name in re.findall(r"(?:body|outputs|actions|items)\('([^']+)'\)", value):
+                        self.assertIn(name, names)
+                    for name in re.findall(r"parameters\('([^']+)'\)", value):
+                        self.assertIn(name, definition["parameters"])
+
+    def test_structured_json_adapter_and_classifier_are_wired(self):
+        intake = next(f for f in self.flows if "HTTP_Classify" in f["properties"]["definition"]["actions"])
+        actions = intake["properties"]["definition"]["actions"]
+        classifier = actions["HTTP_Classify"]
+        self.assertEqual(classifier["inputs"]["host"]["operationId"], "InvokeHttp")
+        self.assertEqual(classifier["inputs"]["host"]["connectionName"], "shared_webcontents_classifier")
+        self.assertTrue(classifier["inputs"]["parameters"]["body"].startswith("@string("))
+        ocr = dict(PACKER.walk_actions(actions))["HTTP_OCR"]
+        self.assertEqual(ocr["type"], "ParseJson")
+        self.assertEqual(ocr["inputs"]["content"], "@json(body('Invoke_structured_OCR'))")
+        all_actions = dict(PACKER.walk_actions(actions))
+        invoke = all_actions["Invoke_structured_OCR"]
+        self.assertEqual(invoke["inputs"]["host"]["connectionName"], "shared_webcontents_api")
+        self.assertEqual(invoke["inputs"]["parameters"]["url"], "/tools/ocr_json")
+        self.assertEqual(ocr["runAfter"], {"Invoke_structured_OCR": ["Succeeded"]})
+        self.assertEqual(invoke["runAfter"], {"Compose_structured_ocr_request": ["Succeeded"]})
+        compose = all_actions["Compose_structured_ocr_request"]
+        self.assertEqual(compose["runAfter"], {"Compose_target_schema": ["Succeeded"]})
+        self.assertEqual(compose["inputs"]["document_base64"], "@first(body('Filter_schedule_attachments'))?['body']")
+        blueprint = json.loads((PACKAGE / "blueprints/http-actions.json").read_bytes())
+        structured = blueprint["structured_ocr"]
+        self.assertTrue(structured["automated_rewrite_supported"])
+        wrapper = structured["required_backend_extension"]
+        self.assertEqual(wrapper["path"], "/tools/ocr_json")
+        self.assertEqual(set(wrapper["request_schema"]["required"]), {"document_base64", "filename", "schema"})
+
+    def test_extraction_schema_matches_environment_variable(self):
+        schema = json.loads(self.env["qih_MotorFleetScheduleSchema"].findtext("defaultvalue"))
+        self.assertEqual(schema, json.loads((PACKAGE / "schemas/motor-fleet-schedule.schema.json").read_bytes()))
+        self.assertEqual(schema, json.loads((ROOT / "schemas/motor-fleet-schedule.json").read_bytes()))
+        self.assertEqual(schema["properties"]["overall_confidence"]["maximum"], 1)
+        self.assertIn("items", schema["required"])
+
+    def test_xaml_namespace_prefixes_are_preserved(self):
+        for path in SOURCE.rglob("*.xaml"):
+            data = path.read_text()
+            ET.fromstring(data)
+            declared = set(re.findall(r"xmlns:([A-Za-z_][\w.-]*)=", data))
+            used = set(re.findall(r"(?:[=\"{ (])([A-Za-z_][\w.-]*):[A-Za-z_]", data))
+            # URI schemes and namespace declarations are not type prefixes.
+            self.assertTrue((used - {"http", "https", "namespace", "clr-namespace", "xmlns"}).issubset(declared))
+
+    def test_pack_is_deterministic_and_matches_source_exactly(self):
+        with tempfile.TemporaryDirectory() as temp:
+            one, two = Path(temp) / "one.zip", Path(temp) / "two.zip"
+            self.assertEqual(PACKER.pack(SOURCE, one), PACKER.pack(SOURCE, two))
+            self.assertEqual(one.read_bytes(), two.read_bytes())
+            with zipfile.ZipFile(one) as archive:
+                files = {p.relative_to(SOURCE).as_posix(): p.read_bytes() for p in SOURCE.rglob("*") if p.is_file()}
+                self.assertEqual(archive.namelist(), sorted(files))
+                self.assertEqual(set(archive.namelist()), set(files))
+                for name in archive.namelist():
+                    self.assertEqual(archive.read(name), files[name])
+                    self.assertEqual(archive.getinfo(name).date_time, (1980, 1, 1, 0, 0, 0))
+                self.assertIsNone(archive.testzip())
+
+    def test_pack_rejects_output_inside_source_and_unknown_files(self):
+        with self.assertRaises(ValueError):
+            PACKER.pack(SOURCE, SOURCE / "bad.zip")
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source"
+            source.mkdir()
+            (source / "unexpected.bin").write_bytes(b"synthetic")
+            with self.assertRaises(ValueError):
+                PACKER.pack(source, Path(temp) / "bad.zip")
+
+    def test_sanitizer_rejects_traversal_before_writing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            original = Path(temp) / "unsafe.zip"
+            destination = Path(temp) / "output"
+            with zipfile.ZipFile(original, "w") as archive:
+                archive.writestr("../outside.xml", "<test/>")
+            with self.assertRaises(ValueError):
+                PACKER.sanitize(original, destination)
+            self.assertFalse(destination.exists())
+            self.assertFalse((Path(temp) / "outside.xml").exists())
+
+    @unittest.skipUnless(os.environ.get("POWER_PLATFORM_ORIGINAL_ARCHIVE"), "External original archive not supplied")
+    def test_local_only_reproduction_and_sensitive_value_absence(self):
+        original = Path(os.environ["POWER_PLATFORM_ORIGINAL_ARCHIVE"])
+        with tempfile.TemporaryDirectory() as temp:
+            result = PACKER.sanitize(original, Path(temp) / "source")
+            committed = {p.relative_to(SOURCE).as_posix(): p.read_bytes() for p in SOURCE.rglob("*") if p.is_file()}
+            # Boolean assertions intentionally avoid dumping private values on failures.
+            self.assertTrue(result == committed, "Sanitized reproduction differs from checked-in source")
+        with zipfile.ZipFile(original) as archive:
+            manifest = ET.fromstring(archive.read("solution.xml"))
+            original_custom = ET.fromstring(archive.read("customizations.xml"))
+            for tag in ("formid", "savedqueryid"):
+                before = {n.text for n in original_custom.findall(".//" + tag)}
+                after = {n.text for n in self.custom.findall(".//" + tag)}
+                self.assertTrue(before == after, "Component identity changed")
+            self.assertTrue(
+                {w.attrib["WorkflowId"] for w in original_custom.findall("Workflows/Workflow")}
+                == {w.attrib["WorkflowId"] for w in self.custom.findall("Workflows/Workflow")},
+                "Workflow component identity changed",
+            )
+            app = manifest.find(".//RootComponent[@type='80']").attrib["schemaName"]
+            prefix, stem = app.split("_", 1)
+            brand = re.sub("QuoteIntakeHub$", "", stem, flags=re.I)
+            private_values = [brand]
+            for member in archive.namelist():
+                if "environmentvariabledefinitions" in member:
+                    env = ET.fromstring(archive.read(member))
+                    suffix = env.attrib["schemaname"].split("_", 1)[1].lower()
+                    value = env.findtext("defaultvalue")
+                    if value and suffix not in {"motorfleetscheduleschema", "demoratepercent", "confidencethreshold"}:
+                        private_values.append(value)
+            owned_files = list(PACKAGE.rglob("*")) + [
+                ROOT / "docs/power-platform-runbook.md",
+                ROOT / "docs/solution-export-assessment.md",
+                Path(__file__),
+            ]
+            for file in owned_files:
+                if not file.is_file() or file.suffix in (".pyc", ".zip"):
+                    continue
+                content = file.read_text(encoding="utf-8-sig")
+                self.assertFalse(any(v.lower() in content.lower() for v in private_values if len(v) > 3),
+                                 "An owned file contains source-specific data")
+                self.assertFalse(re.search(rf"(?i)\b{re.escape(prefix)}_", content),
+                                 "An owned file contains a source publisher identifier")
+
+
+if __name__ == "__main__":
+    unittest.main()

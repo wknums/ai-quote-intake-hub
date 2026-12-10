@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?><ImportExportXml version="9.2.26094.142" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26094.142" OrganizationSchemaType="Full" CRMServerServiceabilityVersion="9.2.26094.00142">
+  <SolutionManifest>
+    <UniqueName>AIQuoteIntakeHub</UniqueName>
+    <LocalizedNames>
+      <LocalizedName description="AI Quote Intake Hub" languagecode="1033"/>
+    </LocalizedNames>
+    <Descriptions/>
+    <Version>1.0.0.1</Version>
+    <Managed>0</Managed>
+    <Publisher>
+      <UniqueName>qihpublisher</UniqueName>
+      <LocalizedNames>
+        <LocalizedName description="AI Quote Intake Hub Publisher" languagecode="1033"/>
+      </LocalizedNames>
+      <Descriptions>
+        <Description description="Neutral rebuild source." languagecode="1033"/>
+      </Descriptions>
+      <EMailAddress xsi:nil="true"/>
+      <SupportingWebsiteUrl xsi:nil="true"/>
+      <CustomizationPrefix>qih</CustomizationPrefix>
+      <CustomizationOptionValuePrefix>91851</CustomizationOptionValuePrefix>
+      <Addresses>
+        <Address>
+          <AddressNumber>1</AddressNumber>
+          <AddressTypeCode/>
+          <City xsi:nil="true"/>
+          <County xsi:nil="true"/>
+          <Country xsi:nil="true"/>
+          <Fax xsi:nil="true"/>
+          <FreightTermsCode xsi:nil="true"/>
+          <ImportSequenceNumber xsi:nil="true"/>
+          <Latitude xsi:nil="true"/>
+          <Line1 xsi:nil="true"/>
+          <Line2 xsi:nil="true"/>
+          <Line3 xsi:nil="true"/>
+          <Longitude xsi:nil="true"/>
+          <Name xsi:nil="true"/>
+          <PostalCode xsi:nil="true"/>
+          <PostOfficeBox xsi:nil="true"/>
+          <PrimaryContactName xsi:nil="true"/>
+          <ShippingMethodCode/>
+          <StateOrProvince xsi:nil="true"/>
+          <Telephone1 xsi:nil="true"/>
+          <Telephone2 xsi:nil="true"/>
+          <Telephone3 xsi:nil="true"/>
+          <TimeZoneRuleVersionNumber xsi:nil="true"/>
+          <UPSZone xsi:nil="true"/>
+          <UTCOffset xsi:nil="true"/>
+          <UTCConversionTimeZoneCode xsi:nil="true"/>
+        </Address>
+        <Address>
+          <AddressNumber>2</AddressNumber>
+          <AddressTypeCode/>
+          <City xsi:nil="true"/>
+          <County xsi:nil="true"/>
+          <Country xsi:nil="true"/>
+          <Fax xsi:nil="true"/>
+          <FreightTermsCode xsi:nil="true"/>
+          <ImportSequenceNumber xsi:nil="true"/>
+          <Latitude xsi:nil="true"/>
+          <Line1 xsi:nil="true"/>
+          <Line2 xsi:nil="true"/>
+          <Line3 xsi:nil="true"/>
+          <Longitude xsi:nil="true"/>
+          <Name xsi:nil="true"/>
+          <PostalCode xsi:nil="true"/>
+          <PostOfficeBox xsi:nil="true"/>
+          <PrimaryContactName xsi:nil="true"/>
+          <ShippingMethodCode/>
+          <StateOrProvince xsi:nil="true"/>
+          <Telephone1 xsi:nil="true"/>
+          <Telephone2 xsi:nil="true"/>
+          <Telephone3 xsi:nil="true"/>
+          <TimeZoneRuleVersionNumber xsi:nil="true"/>
+          <UPSZone xsi:nil="true"/>
+          <UTCOffset xsi:nil="true"/>
+          <UTCConversionTimeZoneCode xsi:nil="true"/>
+        </Address>
+      </Addresses>
+    </Publisher>
+    <RootComponents>
+      <RootComponent type="1" schemaName="qih_quoteintake" behavior="0"/>
+      <RootComponent type="1" schemaName="qih_quoteintakeprocess" behavior="0"/>
+      <RootComponent type="1" schemaName="qih_scheduleitem" behavior="0"/>
+      <RootComponent type="29" id="{0e43a171-d0c4-f111-a05c-7ced8d5f6c91}" behavior="0"/>
+      <RootComponent type="29" id="{43dd8fc1-abc5-f111-a05c-7ced8d5f6c91}" behavior="0"/>
+      <RootComponent type="29" id="{628f6a57-a4c4-f111-a05c-7ced8d5f6c9c}" behavior="0"/>
+      <RootComponent type="29" id="{e0967620-c2c4-f111-a05c-7ced8d5f6d81}" behavior="0"/>
+      <RootComponent type="62" schemaName="qih_QuoteIntakeHub" behavior="0"/>
+      <RootComponent type="80" schemaName="qih_QuoteIntakeHub" behavior="0"/>
+    </RootComponents>
+    <MissingDependencies>
+      <MissingDependency>
+        <Required type="61" schemaName="msdyn_/Images/AppModule_Default_Icon.png" displayName="msdyn_/Images/AppModule_Default_Icon.png" solution="AppModuleWebResources (2.5)">
+          <package appName="AppModule Web Resources Package" version="2.5">AppModuleWebResources (2.5)</package>
+        </Required>
+        <Dependent type="80" schemaName="qih_QuoteIntakeHub" displayName="Hub Quote Intake Hub"/>
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="66" schemaName="MscrmControls.Grid.GridControl" displayName="MscrmControls.Grid.GridControl" solution="BaseCustomControlsCore (9.0.2609.4004)">
+          <package appName="Base Custom Controls" version="9.0.2609.4004">BaseCustomControlsCore (9.0.2609.4004)</package>
+        </Required>
+        <Dependent type="60" displayName="Information" parentDisplayName="Quote Intake" id="{16862162-7d4d-4076-b9a7-7bf045aba4d8}"/>
+      </MissingDependency>
+      <MissingDependency>
+        <Required type="SettingDefinition" displayName="AppChannel" solution="msdyn_AppFrameworkInfraExtensions (1.0.0.27)" id.uniquename="AppChannel">
+          <package appName="PowerAppsAppFramework Package" version="1.0.0.27">PowerAppsAppFramework_Anchor (1.0.0.27)</package>
+        </Required>
+        <Dependent type="AppSetting" displayName="parentappmoduleid.uniquename=qih_QuoteIntakeHub,settingdefinitionid.uniquename=AppChannel" id.parentappmoduleid.uniquename="qih_QuoteIntakeHub" id.settingdefinitionid.uniquename="AppChannel"/>
+      </MissingDependency>
+    </MissingDependencies>
+  </SolutionManifest>
+</ImportExportXml>

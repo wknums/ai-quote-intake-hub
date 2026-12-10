@@ -1,0 +1,255 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Residential Property Insurance Policy",
+  "description": "Schema for extracting structured data from residential property / homeowners insurance policy documents",
+  "type": "object",
+  "properties": {
+    "policy_info": {
+      "type": "object",
+      "properties": {
+        "policy_type": { "type": "string" },
+        "coverage_category": { "type": "string" },
+        "policy_code": { "type": "string" }
+      }
+    },
+    "insured_property": {
+      "type": "object",
+      "properties": {
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "zip_code": { "type": "string" },
+        "owner_or_tenant": {
+          "type": "string",
+          "description": "Whether the insured is the owner or tenant of the property"
+        },
+        "building_type": {
+          "type": "string",
+          "description": "e.g. single-family house, townhouse, duplex, flat, apartment, cottage, cluster"
+        },
+        "building_construction": {
+          "type": "string",
+          "description": "e.g. brick, timber frame, concrete, prefab, mixed"
+        },
+        "roof_pitch": {
+          "type": "string",
+          "description": "e.g. flat, low pitch, standard pitch, steep pitch"
+        },
+        "roof_construction": {
+          "type": "string",
+          "description": "e.g. tile, slate, corrugated iron, thatch, shingle, concrete"
+        },
+        "solar_panels": { "type": "boolean" },
+        "power_surge_protection_devices": { "type": "boolean" },
+        "lapa_or_thatch": {
+          "type": "boolean",
+          "description": "Whether the property has a lapa or thatch structure"
+        },
+        "thatch_treated": {
+          "type": "boolean",
+          "description": "Whether thatch has been treated with fire retardant"
+        },
+        "swimming_pool": { "type": "boolean" },
+        "commune": {
+          "type": "boolean",
+          "description": "Whether the property is within a commune or estate"
+        },
+        "holiday_residence": {
+          "type": "boolean",
+          "description": "Whether the property is used as a holiday / vacation residence"
+        },
+        "number_of_bedrooms": { "type": "integer" },
+        "occupancy": {
+          "type": "string",
+          "description": "e.g. permanently occupied, periodically occupied, unoccupied"
+        },
+        "occupied_by": {
+          "type": "string",
+          "description": "e.g. owner, family, tenants, students"
+        },
+        "people_at_premises": {
+          "type": "integer",
+          "description": "Number of people normally residing at the premises"
+        },
+        "area_type": {
+          "type": "string",
+          "description": "e.g. urban, suburban, rural, township, CBD"
+        },
+        "neighbours": {
+          "type": "string",
+          "description": "Description of neighbouring properties (e.g. residential, commercial, open land)"
+        },
+        "age_of_building": {
+          "type": "integer",
+          "description": "Age of the building in years"
+        },
+        "business_activities": {
+          "type": "string",
+          "description": "Any business activities conducted from the premises"
+        },
+        "security_devices": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "e.g. alarm system, armed response, burglar bars, security gate, CCTV, electric fence, guard dogs"
+        },
+        "year_built": { "type": "integer" },
+        "square_footage": { "type": "integer" },
+        "number_of_stories": { "type": "integer" }
+      }
+    },
+    "covered_perils": {
+      "type": "object",
+      "properties": {
+        "named_perils": { "type": "array", "items": { "type": "string" } },
+        "open_perils": { "type": "array", "items": { "type": "string" } },
+        "natural_disasters": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "coverage_limits": {
+      "type": "object",
+      "properties": {
+        "dwelling": {
+          "type": "object",
+          "properties": {
+            "building_limit": { "type": "string" },
+            "valuation_method": {
+              "type": "string",
+              "description": "e.g. replacement cost, actual cash value, agreed value"
+            },
+            "coinsurance_percentage": { "type": "string" }
+          }
+        },
+        "other_structures": {
+          "type": "object",
+          "properties": {
+            "limit": { "type": "string" },
+            "description": { "type": "string" }
+          }
+        },
+        "personal_property_contents": {
+          "type": "object",
+          "properties": {
+            "limit": { "type": "string" },
+            "valuation_method": { "type": "string" },
+            "sublimits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "category": { "type": "string" },
+                  "limit": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "loss_of_use": {
+          "type": "object",
+          "properties": {
+            "limit": { "type": "string" },
+            "max_period": { "type": "string" },
+            "includes_rental_income": { "type": "boolean" }
+          }
+        },
+        "liability": {
+          "type": "object",
+          "properties": {
+            "per_occurrence": { "type": "string" },
+            "aggregate": { "type": "string" },
+            "medical_payments_per_person": { "type": "string" }
+          }
+        }
+      }
+    },
+    "deductibles": {
+      "type": "object",
+      "properties": {
+        "standard": { "type": "string" },
+        "wind_hail": { "type": "string" },
+        "flood": { "type": "string" },
+        "earthquake": { "type": "string" },
+        "water_damage": { "type": "string" },
+        "available_options": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "exclusions": {
+      "type": "object",
+      "properties": {
+        "general": { "type": "array", "items": { "type": "string" } },
+        "specific": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "endorsements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "additional_premium": { "type": "string" }
+        }
+      }
+    },
+    "additional_coverages": {
+      "type": "object",
+      "properties": {
+        "ordinance_or_law": { "type": "string" },
+        "equipment_breakdown": { "type": "string" },
+        "water_backup_sump_overflow": { "type": "string" },
+        "scheduled_personal_property": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "item": { "type": "string" },
+              "value": { "type": "string" }
+            }
+          }
+        },
+        "identity_theft": { "type": "string" },
+        "service_line_coverage": { "type": "string" }
+      }
+    },
+    "claims_process": {
+      "type": "object",
+      "properties": {
+        "immediate_steps": { "type": "array", "items": { "type": "string" } },
+        "required_documentation": { "type": "array", "items": { "type": "string" } },
+        "settlement_basis": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "premium_factors": {
+      "type": "object",
+      "properties": {
+        "rating_factors": { "type": "array", "items": { "type": "string" } },
+        "discounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "percentage": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "policy_terms": {
+      "type": "object",
+      "properties": {
+        "period": { "type": "string" },
+        "payment_options": { "type": "array", "items": { "type": "string" } },
+        "coverage_territory": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "special_provisions": {
+      "type": "object",
+      "properties": {
+        "inflation_guard": { "type": "string" },
+        "guaranteed_replacement_cost": { "type": "string" },
+        "building_code_upgrade": { "type": "string" },
+        "vacant_property_clause": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Commercial Property Insurance Policy",
+  "description": "Schema for extracting structured data from commercial property insurance policy documents",
+  "type": "object",
+  "properties": {
+    "policy_info": {
+      "type": "object",
+      "properties": {
+        "policy_type": { "type": "string" },
+        "coverage_category": { "type": "string" },
+        "policy_code": { "type": "string" }
+      }
+    },
+    "insured_property": {
+      "type": "object",
+      "properties": {
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "zip_code": { "type": "string" },
+        "property_type": {
+          "type": "string",
+          "description": "e.g. office, retail, warehouse, industrial, mixed-use, restaurant, medical"
+        },
+        "construction_type": {
+          "type": "string",
+          "description": "e.g. frame, masonry, fire-resistive, steel, reinforced concrete"
+        },
+        "year_built": { "type": "integer" },
+        "square_footage": { "type": "integer" },
+        "number_of_stories": { "type": "integer" },
+        "number_of_units_tenants": { "type": "integer" },
+        "occupancy_rate": { "type": "string" },
+        "fire_protection_class": { "type": "string" },
+        "sprinkler_system": { "type": "boolean" },
+        "alarm_system": { "type": "boolean" },
+        "business_description": {
+          "type": "string",
+          "description": "Primary business activity conducted on premises"
+        }
+      }
+    },
+    "covered_perils": {
+      "type": "object",
+      "properties": {
+        "named_perils": { "type": "array", "items": { "type": "string" } },
+        "open_perils": { "type": "array", "items": { "type": "string" } },
+        "natural_disasters": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "coverage_limits": {
+      "type": "object",
+      "properties": {
+        "building": {
+          "type": "object",
+          "properties": {
+            "building_limit": { "type": "string" },
+            "valuation_method": {
+              "type": "string",
+              "description": "e.g. replacement cost, actual cash value, functional replacement cost"
+            },
+            "coinsurance_percentage": { "type": "string" }
+          }
+        },
+        "business_personal_property": {
+          "type": "object",
+          "properties": {
+            "limit": { "type": "string" },
+            "valuation_method": { "type": "string" },
+            "sublimits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "category": { "type": "string" },
+                  "limit": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "business_income": {
+          "type": "object",
+          "properties": {
+            "limit": { "type": "string" },
+            "waiting_period": { "type": "string" },
+            "max_period_of_indemnity": { "type": "string" },
+            "extended_period_of_indemnity": { "type": "string" }
+          }
+        },
+        "extra_expense": {
+          "type": "object",
+          "properties": {
+            "limit": { "type": "string" },
+            "description": { "type": "string" }
+          }
+        },
+        "tenant_improvements": {
+          "type": "object",
+          "properties": {
+            "limit": { "type": "string" },
+            "valuation_method": { "type": "string" }
+          }
+        },
+        "general_liability": {
+          "type": "object",
+          "properties": {
+            "per_occurrence": { "type": "string" },
+            "general_aggregate": { "type": "string" },
+            "products_completed_ops_aggregate": { "type": "string" },
+            "medical_payments_per_person": { "type": "string" }
+          }
+        }
+      }
+    },
+    "deductibles": {
+      "type": "object",
+      "properties": {
+        "standard": { "type": "string" },
+        "wind_hail": { "type": "string" },
+        "flood": { "type": "string" },
+        "earthquake": { "type": "string" },
+        "water_damage": { "type": "string" },
+        "available_options": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "exclusions": {
+      "type": "object",
+      "properties": {
+        "general": { "type": "array", "items": { "type": "string" } },
+        "specific": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "endorsements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "additional_premium": { "type": "string" }
+        }
+      }
+    },
+    "additional_coverages": {
+      "type": "object",
+      "properties": {
+        "ordinance_or_law": { "type": "string" },
+        "equipment_breakdown": { "type": "string" },
+        "accounts_receivable": { "type": "string" },
+        "valuable_papers_and_records": { "type": "string" },
+        "electronic_data": { "type": "string" },
+        "signs": { "type": "string" },
+        "debris_removal": { "type": "string" },
+        "spoilage": { "type": "string" }
+      }
+    },
+    "claims_process": {
+      "type": "object",
+      "properties": {
+        "immediate_steps": { "type": "array", "items": { "type": "string" } },
+        "required_documentation": { "type": "array", "items": { "type": "string" } },
+        "settlement_basis": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "premium_factors": {
+      "type": "object",
+      "properties": {
+        "rating_factors": { "type": "array", "items": { "type": "string" } },
+        "discounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "percentage": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "policy_terms": {
+      "type": "object",
+      "properties": {
+        "period": { "type": "string" },
+        "payment_options": { "type": "array", "items": { "type": "string" } },
+        "coverage_territory": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "special_provisions": {
+      "type": "object",
+      "properties": {
+        "inflation_guard": { "type": "string" },
+        "agreed_value": { "type": "string" },
+        "building_code_upgrade": { "type": "string" },
+        "vacancy_clause": { "type": "string" },
+        "peak_season_limit": { "type": "string" }
+      }
+    }
+  }
+}

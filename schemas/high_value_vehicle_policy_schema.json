@@ -1,0 +1,135 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "High-Value Vehicle Insurance Policy",
+  "description": "Schema for extracting structured data from high-value/luxury/exotic vehicle insurance policy documents",
+  "type": "object",
+  "properties": {
+    "policy_info": {
+      "type": "object",
+      "properties": {
+        "policy_type": { "type": "string" },
+        "coverage_category": { "type": "string" },
+        "policy_code": { "type": "string" }
+      }
+    },
+    "eligible_vehicles": {
+      "type": "object",
+      "properties": {
+        "luxury": { "type": "array", "items": { "type": "string" } },
+        "exotic_and_supercar": { "type": "array", "items": { "type": "string" } },
+        "classic_and_collector": { "type": "array", "items": { "type": "string" } },
+        "custom_and_modified": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "coverage_features": {
+      "type": "object",
+      "properties": {
+        "agreed_value": {
+          "type": "object",
+          "properties": {
+            "description": { "type": "string" },
+            "features": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "specialized_repair": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "enhanced_comprehensive": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "collision_enhancements": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "specialized_services": {
+      "type": "object",
+      "properties": {
+        "concierge_claims": { "type": "array", "items": { "type": "string" } },
+        "transportation_and_storage": { "type": "array", "items": { "type": "string" } },
+        "appraisal_and_valuation": { "type": "array", "items": { "type": "string" } },
+        "risk_management": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "coverage_limits": {
+      "type": "object",
+      "properties": {
+        "standard": {
+          "type": "object",
+          "properties": {
+            "agreed_value": { "type": "string" },
+            "liability_per_person": { "type": "string" },
+            "liability_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" },
+            "medical_payments_per_person": { "type": "string" },
+            "uninsured_motorist_per_person": { "type": "string" },
+            "uninsured_motorist_per_accident": { "type": "string" }
+          }
+        },
+        "ultra_high_value": {
+          "type": "object",
+          "properties": {
+            "agreed_value": { "type": "string" },
+            "liability_per_person": { "type": "string" },
+            "liability_per_accident": { "type": "string" },
+            "umbrella_coverage": { "type": "string" },
+            "worldwide_coverage": { "type": "boolean" }
+          }
+        },
+        "deductible_options": {
+          "type": "object",
+          "properties": {
+            "comprehensive": { "type": "array", "items": { "type": "string" } },
+            "collision": { "type": "array", "items": { "type": "string" } },
+            "disappearing_deductible": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "specialized_endorsements": {
+      "type": "object",
+      "properties": {
+        "track_day_and_racing": { "type": "array", "items": { "type": "string" } },
+        "show_and_exhibition": { "type": "array", "items": { "type": "string" } },
+        "international_coverage": { "type": "array", "items": { "type": "string" } },
+        "spare_parts_and_accessories": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "underwriting_requirements": {
+      "type": "object",
+      "properties": {
+        "vehicle_documentation": { "type": "array", "items": { "type": "string" } },
+        "security_requirements": { "type": "array", "items": { "type": "string" } },
+        "driver_qualifications": { "type": "array", "items": { "type": "string" } },
+        "usage_restrictions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "claims_process": {
+      "type": "object",
+      "properties": {
+        "immediate_response_steps": { "type": "array", "items": { "type": "string" } },
+        "specialized_investigation": { "type": "array", "items": { "type": "string" } },
+        "repair_process": { "type": "array", "items": { "type": "string" } },
+        "total_loss_procedures": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "exclusions": {
+      "type": "object",
+      "properties": {
+        "standard": { "type": "array", "items": { "type": "string" } },
+        "high_value_specific": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "additional_benefits": {
+      "type": "object",
+      "properties": {
+        "roadside_assistance_premium": { "type": "array", "items": { "type": "string" } },
+        "diminished_value_coverage": { "type": "array", "items": { "type": "string" } },
+        "key_and_lock_replacement": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

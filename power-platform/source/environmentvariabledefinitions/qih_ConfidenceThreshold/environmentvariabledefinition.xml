@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?><environmentvariabledefinition schemaname="qih_ConfidenceThreshold">
+  <defaultvalue>0.85</defaultvalue>
+  <description default="OCR Quality Confidence Threshold">
+    <label description="Configure in the receiving environment; see rebuild runbook." languagecode="1033"/>
+  </description>
+  <displayname default="Confidence Threshold">
+    <label description="Confidence Threshold" languagecode="1033"/>
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000001</type>
+</environmentvariabledefinition>

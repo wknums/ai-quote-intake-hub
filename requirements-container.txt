@@ -1,0 +1,2 @@
+# Isolated in the local container stage; never installed in the production image.
+azure-cli==2.94.1

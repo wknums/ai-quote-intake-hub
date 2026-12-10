@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?><environmentvariabledefinition schemaname="qih_OCREndpoint">
+  <defaultvalue/>
+  <description default="OCR Endpoint URL of Container app of hosted agent">
+    <label description="Configure in the receiving environment; see rebuild runbook." languagecode="1033"/>
+  </description>
+  <displayname default="OCR Endpoint">
+    <label description="OCR Endpoint" languagecode="1033"/>
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

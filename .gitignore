@@ -1,0 +1,16 @@
+.env
+.env.*
+.env_*
+!.env_example
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.coverage
+htmlcov/
+.streamlit/secrets.toml
+power-platform/build/
+.deployment/
+*.tfstate*
+*.log
+.vscode/

@@ -1,0 +1,266 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "qih_connection2"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "Demo Rate Percent (qih_DemoRatePercent)": {
+          "defaultValue": "3.5",
+          "type": "String",
+          "metadata": {
+            "schemaName": "qih_DemoRatePercent"
+          }
+        }
+      },
+      "triggers": {
+        "When_a_row_is_added,_modified_or_deleted": {
+          "metadata": {
+            "operationMetadataId": "98b6ac55-a36e-4480-993a-22090950ba88"
+          },
+          "type": "OpenApiConnectionWebhook",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 3,
+              "subscriptionRequest/entityname": "qih_quoteintake",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/filteringattributes": "qih_intakestage",
+              "subscriptionRequest/filterexpression": "qih_intakestage eq 918510002"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "List_items": {
+          "runAfter": {
+            "Rebuild_required": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "qih_scheduleitems",
+              "$filter": "_qih_quoteintake_value eq @{triggerOutputs()?['body/qih_quoteintakeid']}",
+              "$orderby": "qih_itemnumber asc"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Initialize_TotalSI": {
+          "runAfter": {
+            "List_items": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "TotalSI",
+                "type": "float",
+                "value": 0
+              }
+            ]
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Apply_to_each": {
+          "runAfter": {
+            "Initialize_TotalSI": [
+              "Succeeded"
+            ]
+          },
+          "type": "Foreach",
+          "foreach": "@outputs('List_items')?['body/value']",
+          "actions": {
+            "Increment_TotalSI": {
+              "runAfter": {},
+              "type": "IncrementVariable",
+              "inputs": {
+                "name": "TotalSI",
+                "value": "@float(coalesce(items('Apply_to_each')?['qih_suminsuredzar'], 0))"
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs",
+                    "outputs"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "Compose_premium": {
+          "runAfter": {
+            "Apply_to_each": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "@mul(variables('TotalSI'), div(float(parameters('Demo Rate Percent (qih_DemoRatePercent)')), 100))",
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Select_table_rows": {
+          "runAfter": {
+            "Compose_premium": [
+              "Succeeded"
+            ]
+          },
+          "type": "Select",
+          "inputs": {
+            "from": "@outputs('List_items')?['body/value']",
+            "select": {
+              "#": "@item()?['qih_itemnumber']",
+              "Description": "@item()?['qih_name']",
+              "Registration": "@item()?['qih_registrationidentifier']",
+              "Year": "@item()?['qih_year']",
+              "Sum insured": "@concat('R ', formatNumber(float(coalesce(item()?['qih_suminsuredzar'], 0)), 'N0', 'en-ZA'))"
+            }
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Create_HTML_table": {
+          "runAfter": {
+            "Select_table_rows": [
+              "Succeeded"
+            ]
+          },
+          "type": "Table",
+          "inputs": {
+            "from": "@body('Select_table_rows')",
+            "format": "HTML"
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Compose_draft_email": {
+          "runAfter": {
+            "Create_HTML_table": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "<p>Good day,</p><p>Thank you for your quote request for <strong>@{triggerOutputs()?['body/qih_insuredname']}</strong>. Our reference is <strong>@{triggerOutputs()?['body/qih_name']}</strong>.</p><p>We have captured the following items from your schedule:</p>@{replace(body('Create_HTML_table'), '<table>', '<table border=\"1\" cellpadding=\"4\" style=\"border-collapse:collapse\">')}<p>Total sum insured: <strong>R @{formatNumber(variables('TotalSI'), 'N2', 'en-ZA')}</strong><br>Indicative annual premium: <strong>R @{formatNumber(outputs('Compose_premium'), 'N2', 'en-ZA')}</strong></p><p><em>Indicative only and subject to underwriting acceptance. Demo - illustrative rates.</em></p><p>Kind regards,<br>Hub Quotes Team (demo)</p>",
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Update_intake_quote": {
+          "runAfter": {
+            "Compose_draft_email": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "UpdateOnlyRecord",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "qih_quoteintakes",
+              "recordId": "@triggerOutputs()?['body/qih_quoteintakeid']",
+              "item/qih_draftresponse": "@outputs('Compose_draft_email')",
+              "item/qih_totalsuminsuredzar": "@variables('TotalSI')",
+              "item/qih_indicativepremium": "@outputs('Compose_premium')",
+              "item/qih_intakestage": 918510003
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Rebuild_required": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "ManualRebuildRequired",
+              "message": "Flows are intentionally blocked. Complete the authenticated rebuild runbook."
+            }
+          },
+          "runAfter": {}
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

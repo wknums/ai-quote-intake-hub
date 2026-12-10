@@ -1,0 +1,133 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Commercial Auto Insurance Policy",
+  "description": "Schema for extracting structured data from commercial auto insurance policy documents",
+  "type": "object",
+  "properties": {
+    "policy_info": {
+      "type": "object",
+      "properties": {
+        "policy_type": { "type": "string" },
+        "coverage_category": { "type": "string" },
+        "policy_code": { "type": "string" }
+      }
+    },
+    "covered_vehicles": {
+      "type": "object",
+      "properties": {
+        "eligible_vehicle_types": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "business_use_classifications": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "coverage_components": {
+      "type": "object",
+      "properties": {
+        "liability": {
+          "type": "object",
+          "properties": {
+            "coverages": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "physical_damage": {
+          "type": "object",
+          "properties": {
+            "collision": { "type": "array", "items": { "type": "string" } },
+            "comprehensive": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "medical_payments": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "uninsured_motorist": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "commercial_specific_coverages": {
+      "type": "object",
+      "properties": {
+        "hired_and_non_owned_auto": { "type": "array", "items": { "type": "string" } },
+        "motor_carrier": { "type": "array", "items": { "type": "string" } },
+        "garage_liability": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "coverage_limits": {
+      "type": "object",
+      "properties": {
+        "standard": {
+          "type": "object",
+          "properties": {
+            "bodily_injury_per_person": { "type": "string" },
+            "bodily_injury_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" },
+            "medical_payments_per_person": { "type": "string" },
+            "uninsured_motorist_per_person": { "type": "string" },
+            "uninsured_motorist_per_accident": { "type": "string" }
+          }
+        },
+        "enhanced": {
+          "type": "object",
+          "properties": {
+            "bodily_injury_per_person": { "type": "string" },
+            "bodily_injury_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" },
+            "medical_payments_per_person": { "type": "string" },
+            "physical_damage": { "type": "string" }
+          }
+        },
+        "umbrella_coverage": { "type": "string" }
+      }
+    },
+    "deductibles": {
+      "type": "object",
+      "properties": {
+        "collision": { "type": "string" },
+        "comprehensive": { "type": "string" },
+        "glass": { "type": "string" },
+        "available_options": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "business_classifications": {
+      "type": "object",
+      "properties": {
+        "low_risk": { "type": "array", "items": { "type": "string" } },
+        "medium_risk": { "type": "array", "items": { "type": "string" } },
+        "high_risk": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "fleet_management": {
+      "type": "object",
+      "properties": {
+        "safety_programs": { "type": "array", "items": { "type": "string" } },
+        "telematics_and_monitoring": { "type": "array", "items": { "type": "string" } },
+        "risk_management_services": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "claims_process": {
+      "type": "object",
+      "properties": {
+        "immediate_response_steps": { "type": "array", "items": { "type": "string" } },
+        "business_specific_requirements": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "exclusions": {
+      "type": "object",
+      "properties": {
+        "standard": { "type": "array", "items": { "type": "string" } },
+        "commercial_specific": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "premium_factors": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

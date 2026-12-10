@@ -1,0 +1,105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Liability Only Auto Insurance Policy",
+  "description": "Schema for extracting structured data from liability-only auto insurance policy documents",
+  "type": "object",
+  "properties": {
+    "policy_info": {
+      "type": "object",
+      "properties": {
+        "policy_type": { "type": "string" },
+        "coverage_category": { "type": "string" },
+        "policy_code": { "type": "string" }
+      }
+    },
+    "covered_perils": {
+      "type": "object",
+      "properties": {
+        "bodily_injury_liability": { "type": "array", "items": { "type": "string" } },
+        "property_damage_liability": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "coverage_limits": {
+      "type": "object",
+      "properties": {
+        "state_minimum": {
+          "type": "object",
+          "properties": {
+            "bodily_injury_per_person": { "type": "string" },
+            "bodily_injury_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" }
+          }
+        },
+        "recommended_enhanced": {
+          "type": "object",
+          "properties": {
+            "bodily_injury_per_person": { "type": "string" },
+            "bodily_injury_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" }
+          }
+        },
+        "maximum_available": {
+          "type": "object",
+          "properties": {
+            "bodily_injury_per_person": { "type": "string" },
+            "bodily_injury_per_accident": { "type": "string" },
+            "property_damage_per_accident": { "type": "string" }
+          }
+        }
+      }
+    },
+    "not_covered": {
+      "type": "object",
+      "properties": {
+        "your_vehicle": { "type": "array", "items": { "type": "string" } },
+        "your_injuries": { "type": "array", "items": { "type": "string" } },
+        "additional_exclusions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "claims_process": {
+      "type": "object",
+      "properties": {
+        "at_the_scene": { "type": "array", "items": { "type": "string" } },
+        "reporting_requirements": { "type": "array", "items": { "type": "string" } },
+        "investigation_process": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "premium_factors": {
+      "type": "object",
+      "properties": {
+        "rating_factors": { "type": "array", "items": { "type": "string" } },
+        "discounts": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "policy_limitations": {
+      "type": "object",
+      "properties": {
+        "coverage_territory": { "type": "array", "items": { "type": "string" } },
+        "time_limitations": { "type": "array", "items": { "type": "string" } },
+        "financial_responsibility": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "legal_requirements": {
+      "type": "object",
+      "properties": {
+        "state_compliance": { "type": "array", "items": { "type": "string" } },
+        "financial_responsibility_laws": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "policy_terms": {
+      "type": "object",
+      "properties": {
+        "period": { "type": "string" },
+        "payment_options": { "type": "array", "items": { "type": "string" } },
+        "policy_changes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "recommendations": {
+      "type": "object",
+      "properties": {
+        "additional_coverage": { "type": "array", "items": { "type": "string" } },
+        "higher_limits": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

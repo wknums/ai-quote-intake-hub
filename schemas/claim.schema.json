@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "claim",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "vehicle_info": {
+      "type": "object",
+      "properties": {
+        "make": {"type": ["string", "null"]},
+        "model": {"type": ["string", "null"]},
+        "color": {"type": ["string", "null"]},
+        "year": {"type": ["integer", "null"]}
+      },
+      "required": ["make", "model", "color", "year"],
+      "additionalProperties": false
+    },
+    "damage_assessment": {
+      "type": "object",
+      "properties": {
+        "severity": {"type": ["string", "null"]},
+        "affected_areas": {"type": "array", "items": {"type": "string"}},
+        "estimated_cost": {"type": ["number", "null"], "minimum": 0}
+      },
+      "required": ["severity", "affected_areas", "estimated_cost"],
+      "additionalProperties": false
+    },
+    "incident_info": {
+      "type": "object",
+      "properties": {
+        "date": {"type": ["string", "null"], "format": "date"},
+        "location": {"type": ["string", "null"]},
+        "description": {"type": ["string", "null"]}
+      },
+      "required": ["date", "location", "description"],
+      "additionalProperties": false
+    },
+    "parties_involved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {"type": ["string", "null"]},
+          "role": {"type": ["string", "null"]},
+          "contact_info": {"type": ["string", "null"]}
+        },
+        "additionalProperties": false
+      }
+    },
+    "witness_info": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {"type": ["string", "null"]},
+          "statement": {"type": ["string", "null"]}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["vehicle_info", "damage_assessment", "incident_info"]
+}
