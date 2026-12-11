@@ -1,5 +1,21 @@
 # Validation boundary
 
+## Foundry project and observability changes
+
+The API now requires a Foundry project, checks model membership before document
+inference, uses project-scoped Responses for extraction, and exports content-free
+hosted request/dependency telemetry to Application Insights with managed
+identity. Deployment can create or reuse the project, workspace and monitoring
+resource; shared resources are not silently reconfigured.
+
+Offline tests cover project creation/reuse and incompatible accounts,
+cross-account/project endpoint rejection, blocked/connected model membership,
+Responses failures, monitoring reuse/authentication settings, and telemetry
+privacy. They do **not** certify live project registry visibility, regional OCR
+support, Foundry/Azure Monitor RBAC propagation, or actual telemetry ingestion.
+The original delivery results below are historical, not acceptance of these
+new cloud integrations.
+
 ## Initial delivery checks
 
 - **158 tests passed**, with **16 subtests**, against a fresh environment

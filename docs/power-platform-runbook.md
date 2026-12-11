@@ -35,9 +35,22 @@ not prove target import/publish success. Read
 ## 2. Generate, inspect and import a candidate
 
 1. Install/use Python 3.11+ locally; no extra packages or generic tooling needed.
-   From the repository root run:
+   From the repository root run the block for your shell. These offline commands
+   do not require an Azure environment file or sign-in. For separate Azure/API
+   work, first [select and load the chosen file](azure-runbook.md#3-create-one-private-configuration-file-per-environment)
+   in that terminal. Shell settings do not populate Dataverse's **Current
+   values**; set those explicitly in section 4.
 
-   ```text
+   **PowerShell**
+
+   ```powershell
+   python -m unittest discover -s tests -p test_power_platform.py -v
+   python power-platform\scripts\package_solution.py pack --output power-platform\build\AIQuoteIntakeHub_unmanaged.zip
+   ```
+
+   **Git Bash on Windows**
+
+   ```bash
    python -m unittest discover -s tests -p test_power_platform.py -v
    python power-platform/scripts/package_solution.py pack --output power-platform/build/AIQuoteIntakeHub_unmanaged.zip
    ```
@@ -113,6 +126,10 @@ not prove target import/publish success. Read
    to the classifier connection user. Azure subscription Contributor alone does
    not grant Entra inference access. Verify a deployed model supports the chosen
    Responses API and model input; no deployment name is preconfigured here.
+   For this architecture, that resource must be the approved parent Foundry
+   account configured in Azure setup. The API separately enforces project
+   membership for its own model calls; a direct classifier connector call does
+   not inherit that check.
 7. Create receiving-environment Dataverse and Content Conversion connections.
    Map `qih_connection1` and `qih_connection2` to Dataverse and
    `qih_connection3` to Content Conversion by inspecting their connector IDs

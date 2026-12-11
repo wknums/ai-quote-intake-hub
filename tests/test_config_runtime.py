@@ -15,6 +15,8 @@ def configured(monkeypatch):
         "AZURE_TENANT_ID": TENANT, "API_ENTRA_CLIENT_ID": CLIENT,
         "MISTRAL_DOCUMENT_AI_ENDPOINT": "https://synthetic.cognitiveservices.azure.com",
         "MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME": "ocr", "MODEL_DEPLOYMENT_NAME": "json",
+        "AZURE_AI_PROJECT_NAME": "test-project",
+        "AZURE_AI_PROJECT_ENDPOINT": "https://synthetic.services.ai.azure.com/api/projects/test-project",
         "AZURE_HOSTED": "false",
     }.items():
         monkeypatch.setenv(name, value)
@@ -23,6 +25,7 @@ def configured(monkeypatch):
 @pytest.mark.parametrize("name", [
     "AZURE_TENANT_ID", "API_ENTRA_CLIENT_ID", "MISTRAL_DOCUMENT_AI_ENDPOINT",
     "MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME", "MODEL_DEPLOYMENT_NAME",
+    "AZURE_AI_PROJECT_NAME", "AZURE_AI_PROJECT_ENDPOINT",
 ])
 def test_required_configuration_fails_closed(configured, monkeypatch, name):
     monkeypatch.delenv(name)
@@ -65,9 +68,19 @@ def test_ai_endpoint_is_only_a_trusted_azure_base_origin(configured, monkeypatch
         config.get_settings()
 
 
-def test_no_project_sdk_configuration_required(configured, monkeypatch):
-    monkeypatch.delenv("AI_FOUNDRY_PROJECT_ENDPOINT", raising=False)
-    assert config.get_settings().model_deployment == "json"
+@pytest.mark.parametrize("endpoint", [
+    "https://different.services.ai.azure.com/api/projects/test-project",
+    "https://synthetic.services.ai.azure.com/api/projects/other-project",
+    "https://synthetic.cognitiveservices.azure.com/api/projects/test-project",
+    "https://synthetic.services.ai.azure.com/api/projects/test-project?token=invalid",
+    "https://user@synthetic.services.ai.azure.com/api/projects/test-project",
+    "http://synthetic.services.ai.azure.com/api/projects/test-project",
+    "https://synthetic.services.ai.azure.com:invalid/api/projects/test-project",
+])
+def test_project_must_belong_to_chosen_account_and_name(configured, monkeypatch, endpoint):
+    monkeypatch.setenv("AZURE_AI_PROJECT_ENDPOINT", endpoint)
+    with pytest.raises(config.ConfigurationError, match="PROJECT_ENDPOINT"):
+        config.get_settings()
 
 
 def test_invalid_identity_mode_cannot_choose_fallback(configured, monkeypatch):

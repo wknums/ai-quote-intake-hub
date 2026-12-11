@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -14,13 +15,18 @@ from urllib.request import urlopen
 
 from dotenv import dotenv_values
 
+from api.config import ConfigurationError, validate_project_endpoint
+
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCE_API = "2024-10-01"
+PROJECT_RESOURCE_API = "2025-06-01"
+INSIGHTS_API = "2020-02-02"
 REQUIRED = (
     "AZURE_SUBSCRIPTION_ID", "AZURE_TENANT_ID", "API_ENTRA_CLIENT_ID",
     "AZURE_LOCATION", "AZURE_RESOURCE_GROUP", "AZURE_ACR_NAME",
     "AZURE_CONTAINERAPP_ENVIRONMENT", "AZURE_CONTAINERAPP_NAME",
     "AZURE_IDENTITY_NAME", "AZURE_AI_ACCOUNT_NAME",
+    "AZURE_AI_PROJECT_NAME", "AZURE_LOG_ANALYTICS_WORKSPACE_NAME", "AZURE_APPLICATION_INSIGHTS_NAME",
     "MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME", "MODEL_DEPLOYMENT_NAME",
 )
 
@@ -29,13 +35,17 @@ class DeploymentError(RuntimeError):
     """A deployment step failed; no alternate authentication is attempted."""
 
 
-def load_config(path: Path) -> dict[str, str]:
+def load_environment_values(path: Path) -> dict[str, str]:
     if not path.is_file() or not path.name.startswith(".env_"):
         raise DeploymentError("Supply an existing private .env_<environment> file")
     values = dotenv_values(path, interpolate=False)
     if any(re.search(r"secret|password|api.?key|access.?token|connection.?string", k, re.I) for k in values):
         raise DeploymentError("Credential settings are not supported in environment files")
-    config = {k: v.strip() for k, v in values.items() if isinstance(v, str) and v.strip()}
+    return {k: v.strip() for k, v in values.items() if isinstance(v, str) and v.strip()}
+
+
+def load_config(path: Path) -> dict[str, str]:
+    config = load_environment_values(path)
     missing = [k for k in REQUIRED if not config.get(k)]
     if missing:
         raise DeploymentError("Fill required settings: " + ", ".join(missing))
@@ -49,11 +59,127 @@ def load_config(path: Path) -> dict[str, str]:
             raise DeploymentError(f"Invalid name in {key}")
     if not re.fullmatch(r"[a-zA-Z0-9]{5,50}", config["AZURE_ACR_NAME"]):
         raise DeploymentError("AZURE_ACR_NAME must be 5-50 letters/digits")
-    for key in ("AZURE_ACR_RESOURCE_GROUP", "AZURE_ENVIRONMENT_RESOURCE_GROUP", "AZURE_AI_RESOURCE_GROUP"):
+    if not 2 <= len(config["AZURE_AI_PROJECT_NAME"]) <= 64:
+        raise DeploymentError("AZURE_AI_PROJECT_NAME must be 2..64 characters")
+    for key in (
+        "AZURE_ACR_RESOURCE_GROUP", "AZURE_ENVIRONMENT_RESOURCE_GROUP",
+        "AZURE_AI_RESOURCE_GROUP", "AZURE_MONITOR_RESOURCE_GROUP",
+    ):
         config[key] = config.get(key, config["AZURE_RESOURCE_GROUP"])
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", config[key]):
             raise DeploymentError(f"Invalid resource group in {key}")
     return config
+
+
+def arm_list(az: "Azure", url: str) -> list[dict]:
+    resources = []
+    page = url
+    while page:
+        if not page.startswith(url.split("?")[0] + "?"):
+            raise DeploymentError("Unexpected resource-list continuation URL")
+        response = az.run("rest", "--method", "get", "--url", page)
+        if not isinstance(response, dict) or not isinstance(response.get("value"), list):
+            raise DeploymentError("Azure returned an invalid resource list")
+        resources.extend(response["value"])
+        page = response.get("nextLink")
+    return resources
+
+
+def wait_for_project(az: "Azure", resource_id: str) -> dict:
+    for attempt in range(31):
+        project = az.run(
+            "rest", "--method", "get", "--url",
+            f"https://management.azure.com{resource_id}?api-version={PROJECT_RESOURCE_API}",
+        )
+        if not isinstance(project, dict) or not isinstance(project.get("properties"), dict):
+            raise DeploymentError("Azure returned an invalid Foundry project")
+        state = project["properties"].get("provisioningState")
+        if state == "Succeeded":
+            return project
+        if state in {"Failed", "Canceled", "Deleted", "Deleting"}:
+            raise DeploymentError(f"Foundry project is {state}; inspect it before rerunning")
+        if attempt < 30:
+            time.sleep(10)
+    raise DeploymentError("Foundry project did not become ready; inspect provisioning before rerunning")
+
+
+def ensure_project(az: "Azure", account: dict, config: dict[str, str]) -> tuple[dict, str]:
+    if account.get("kind") != "AIServices" or account["properties"].get("allowProjectManagement") is not True:
+        raise DeploymentError(
+            "Use a Foundry AIServices account with allowProjectManagement=true. "
+            "Existing OpenAI-only/shared accounts are not upgraded automatically."
+        )
+    base = f"https://management.azure.com{account['id']}/projects"
+    project = named(arm_list(az, f"{base}?api-version={PROJECT_RESOURCE_API}"), config["AZURE_AI_PROJECT_NAME"])
+    if project is None:
+        project_id = account["id"] + "/projects/" + config["AZURE_AI_PROJECT_NAME"]
+        az.run(
+            "rest", "--method", "put", "--url", f"https://management.azure.com{project_id}?api-version={PROJECT_RESOURCE_API}",
+            "--body", json.dumps({
+                "location": account["location"], "identity": {"type": "SystemAssigned"},
+                "properties": {"displayName": config["AZURE_AI_PROJECT_NAME"]},
+            }),
+        )
+    else:
+        project_id = project["id"]
+    project = wait_for_project(az, project_id)
+    candidates = {
+        value.rstrip("/") for value in project["properties"].get("endpoints", {}).values()
+        if isinstance(value, str) and "/api/projects/" in value
+    }
+    if len(candidates) != 1:
+        raise DeploymentError("Foundry project did not return one unambiguous project endpoint")
+    endpoint = candidates.pop()
+    try:
+        validate_project_endpoint(endpoint, account["properties"]["endpoint"].rstrip("/"), config["AZURE_AI_PROJECT_NAME"])
+    except ConfigurationError as exc:
+        raise DeploymentError(str(exc)) from exc
+    if config.get("AZURE_AI_PROJECT_ENDPOINT", "").rstrip("/") not in ("", endpoint):
+        raise DeploymentError("Configured project endpoint differs from the selected Foundry project")
+    return project, endpoint
+
+
+def ensure_monitoring(az: "Azure", config: dict[str, str]) -> dict:
+    group = config["AZURE_MONITOR_RESOURCE_GROUP"]
+    workspace_name = config["AZURE_LOG_ANALYTICS_WORKSPACE_NAME"]
+    workspaces = az.run("monitor", "log-analytics", "workspace", "list", "--resource-group", group)
+    if not isinstance(workspaces, list):
+        raise DeploymentError("Azure returned an invalid Log Analytics workspace list")
+    workspace = named(workspaces, workspace_name)
+    if workspace is None:
+        workspace = az.run(
+            "monitor", "log-analytics", "workspace", "create",
+            "--resource-group", group, "--workspace-name", workspace_name,
+            "--location", config["AZURE_LOCATION"], "--sku", "PerGB2018", "--retention-time", "30",
+        )
+    if not isinstance(workspace, dict):
+        raise DeploymentError("Azure did not return the selected Log Analytics workspace")
+    base = (
+        f"https://management.azure.com/subscriptions/{config['AZURE_SUBSCRIPTION_ID']}"
+        f"/resourceGroups/{group}/providers/Microsoft.Insights/components"
+    )
+    insights = named(arm_list(az, f"{base}?api-version={INSIGHTS_API}"), config["AZURE_APPLICATION_INSIGHTS_NAME"])
+    if insights is None:
+        insights = az.run(
+            "rest", "--method", "put", "--url",
+            f"{base}/{config['AZURE_APPLICATION_INSIGHTS_NAME']}?api-version={INSIGHTS_API}",
+            "--body", json.dumps({
+                "location": config["AZURE_LOCATION"], "kind": "web",
+                "properties": {
+                    "Application_Type": "web", "WorkspaceResourceId": workspace["id"],
+                    "IngestionMode": "LogAnalytics", "DisableLocalAuth": True,
+                },
+            }),
+        )
+    if not isinstance(insights, dict) or not isinstance(insights.get("properties"), dict):
+        raise DeploymentError("Azure did not return the selected Application Insights resource")
+    if insights["properties"].get("WorkspaceResourceId", "").lower() != workspace["id"].lower():
+        raise DeploymentError("Existing Application Insights uses another Log Analytics workspace")
+    if insights["properties"].get("DisableLocalAuth") is not True:
+        raise DeploymentError("Application Insights must disable local authentication; review it before reuse")
+    if not insights["properties"].get("ConnectionString"):
+        raise DeploymentError("Application Insights did not return its telemetry routing connection string")
+    return insights
 
 
 class Azure:
@@ -62,7 +188,20 @@ class Azure:
         if not executable:
             raise DeploymentError("Azure CLI is missing. Install it and run az login first")
         self.executable = executable
-        self.subscription = config["AZURE_SUBSCRIPTION_ID"]
+        self.command = [executable]
+        self.installer_environment: dict[str, str] = {}
+        if sys.platform == "win32" and Path(executable).suffix.lower() in {".cmd", ".bat"}:
+            cli_python = Path(executable).resolve().parent.parent / "python.exe"
+            if not cli_python.is_file():
+                raise DeploymentError(
+                    "Cannot locate the Windows Azure CLI Python runtime beside its launcher directory. "
+                    "Repair the Azure CLI installation; batch-file execution is not safe for encoded query URLs."
+                )
+            # Match az.cmd's isolated interpreter without cmd.exe expanding &, %, or other arguments.
+            self.command = [str(cli_python), "-I", "-B", "-m", "azure.cli"]
+            if Path(executable).parent.name.lower() == "wbin":
+                self.installer_environment["AZ_INSTALLER"] = "MSI"
+        self.subscription = config.get("AZURE_SUBSCRIPTION_ID")
 
     def run(self, *args: str):
         body_path = None
@@ -82,9 +221,10 @@ class Azure:
 
     def _run(self, args: list[str]):
         result = subprocess.run(
-            [self.executable, *args, "--subscription", self.subscription,
+            [*self.command, *args, *(["--subscription", self.subscription] if self.subscription else []),
              "--only-show-errors", "--output", "json"],
             cwd=ROOT, capture_output=True, text=True, check=False,
+            env=os.environ | self.installer_environment if self.installer_environment else None,
         )
         if result.returncode:
             # Azure may put identifiers in errors. Keep diagnostics local, out of source.
@@ -100,15 +240,28 @@ def named(items: list[dict], name: str) -> dict | None:
     return next((item for item in items if item["name"].casefold() == name.casefold()), None)
 
 
-def ensure_role(az: Azure, principal: str, scope: str, role: str) -> None:
-    assignments = az.run("role", "assignment", "list", "--scope", scope, "--all")
+def inference_role_scopes(account_id: str, project_id: str) -> tuple[tuple[str, str], ...]:
+    return (
+        (account_id, "Cognitive Services User"),
+        (account_id, "Cognitive Services OpenAI User"),
+        (project_id, "Foundry User"),
+    )
+
+
+def runtime_role_scopes(acr_id: str, account_id: str, project_id: str, insights_id: str) -> tuple[tuple[str, str], ...]:
+    return ((acr_id, "AcrPull"), *inference_role_scopes(account_id, project_id),
+            (insights_id, "Monitoring Metrics Publisher"))
+
+
+def ensure_role(az: Azure, principal: str, scope: str, role: str, *, principal_type: str = "ServicePrincipal") -> None:
+    assignments = az.run("role", "assignment", "list", "--scope", scope)
     if any(a.get("principalId", "").lower() == principal.lower() and a.get("roleDefinitionName") == role
            for a in assignments):
         return
     assignment_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{scope.lower()}/{principal.lower()}/{role}"))
     az.run(
         "role", "assignment", "create", "--name", assignment_id,
-        "--assignee-object-id", principal, "--assignee-principal-type", "ServicePrincipal",
+        "--assignee-object-id", principal, "--assignee-principal-type", principal_type,
         "--role", role, "--scope", scope,
     )
 
@@ -117,10 +270,18 @@ def choose_model(catalog: list[dict], config: dict[str, str], prefix: str) -> di
     name = config.get(f"{prefix}_MODEL_NAME", "mistral-document-ai-2505" if prefix == "OCR" else "gpt-4.1")
     version = config.get(f"{prefix}_MODEL_VERSION")
     sku = config.get(f"{prefix}_MODEL_SKU", "GlobalStandard")
+    models = [model for model in catalog if model.get("name", "").casefold() == name.casefold()]
+    if not models:
+        raise DeploymentError(
+            f"{prefix}_MODEL_NAME={name!r} is not listed in the configured account's model catalog. "
+            f"Requested version={version or '<default>'!r}, SKU={sku!r}. "
+            "Check the target Foundry account and availability for new deployments. "
+            "An existing model endpoint can work without being available for new deployment; "
+            "reuse an existing deployment by its exact deployment name where applicable."
+        )
     candidates = [
-        model for model in catalog
-        if model.get("name", "").casefold() == name.casefold()
-        and (not version or model.get("version") == version)
+        model for model in models
+        if (not version or model.get("version") == version)
         and model.get("lifecycleStatus") not in {"Deprecated", "Deprecating"}
         and any(s.get("name") == sku for s in model.get("skus", []))
     ]
@@ -190,7 +351,37 @@ def ensure_deployments(az: Azure, account: dict, config: dict[str, str]) -> None
             )
 
 
-def deploy(config: dict[str, str], *, reuse_app: bool = False) -> str:
+def ensure_container_environment(az: Azure, config: dict[str, str], *, express: bool = False) -> dict:
+    group, name = config["AZURE_ENVIRONMENT_RESOURCE_GROUP"], config["AZURE_CONTAINERAPP_ENVIRONMENT"]
+    environments = az.run("containerapp", "env", "list", "--resource-group", group)
+    if not isinstance(environments, list):
+        raise DeploymentError("Azure returned an invalid Container Apps environment list")
+    environment = named(environments, name)
+    if environment is None:
+        environment = az.run(
+            "containerapp", "env", "create", "--resource-group", group, "--name", name,
+            "--location", config["AZURE_LOCATION"], "--logs-destination", "none",
+            "--environment-mode", "Express" if express else "WorkloadProfiles",
+        )
+    if not isinstance(environment, dict) or not isinstance(environment.get("id"), str):
+        raise DeploymentError("Azure did not return the selected Container Apps environment")
+    properties = environment.get("properties") or {}
+    if not isinstance(properties, dict):
+        raise DeploymentError("Container Apps environment properties are invalid")
+    mode = properties.get("environmentMode") or environment.get("kind")
+    is_express = isinstance(mode, str) and mode.casefold() == "express"
+    if express and not is_express:
+        raise DeploymentError(
+            "Selected Container Apps environment is not Express or its mode was not reported. "
+            "Use containerapp extension 1.3.0b5 and a new Express environment name; "
+            "the script never converts existing environments."
+        )
+    if is_express and not express:
+        raise DeploymentError("Selected Container Apps environment is Express; opt in explicitly with --express")
+    return environment
+
+
+def deploy(config: dict[str, str], *, reuse_app: bool = False, express: bool = False) -> str:
     az = Azure(config)
     account_context = az.run("account", "show")
     if account_context["tenantId"].lower() != config["AZURE_TENANT_ID"].lower():
@@ -199,7 +390,7 @@ def deploy(config: dict[str, str], *, reuse_app: bool = False) -> str:
     groups = az.run("group", "list")
     for group in dict.fromkeys(config[k] for k in (
         "AZURE_RESOURCE_GROUP", "AZURE_ACR_RESOURCE_GROUP",
-        "AZURE_ENVIRONMENT_RESOURCE_GROUP", "AZURE_AI_RESOURCE_GROUP",
+        "AZURE_ENVIRONMENT_RESOURCE_GROUP", "AZURE_AI_RESOURCE_GROUP", "AZURE_MONITOR_RESOURCE_GROUP",
     )):
         if named(groups, group) is None:
             az.run("group", "create", "--name", group, "--location", config["AZURE_LOCATION"])
@@ -218,17 +409,23 @@ def deploy(config: dict[str, str], *, reuse_app: bool = False) -> str:
         ai = az.run(
             "cognitiveservices", "account", "create", "--name", ai_name, "--resource-group", ai_rg,
             "--location", config["AZURE_LOCATION"], "--kind", "AIServices", "--sku", "S0",
-            "--custom-domain", ai_name, "--yes",
+            "--custom-domain", ai_name, "--allow-project-management", "true", "--assign-identity", "--yes",
         )
         az.run("resource", "update", "--ids", ai["id"],
                "--set", "properties.disableLocalAuth=true")
-    if ai.get("kind") not in {"AIServices", "OpenAI"}:
-        raise DeploymentError("AI account must support Azure AI model deployments and Entra inference")
+    ai = az.run(
+        "rest", "--method", "get", "--url",
+        f"https://management.azure.com{ai['id']}?api-version={PROJECT_RESOURCE_API}",
+    )
+    if not isinstance(ai, dict):
+        raise DeploymentError("Foundry account lookup returned an invalid response")
+    project, project_endpoint = ensure_project(az, ai, config)
     endpoint = ai["properties"]["endpoint"].rstrip("/")
     configured_endpoint = config.get("MISTRAL_DOCUMENT_AI_ENDPOINT", "").rstrip("/")
     if configured_endpoint and configured_endpoint != endpoint:
         raise DeploymentError("Configured AI endpoint differs from the selected account")
     ensure_deployments(az, ai, config)
+    insights = ensure_monitoring(az, config)
     acr_rg, acr_name = config["AZURE_ACR_RESOURCE_GROUP"], config["AZURE_ACR_NAME"]
     acr = named(az.run("acr", "list", "--resource-group", acr_rg), acr_name)
     if acr is None:
@@ -246,19 +443,9 @@ def deploy(config: dict[str, str], *, reuse_app: bool = False) -> str:
     if identity is None:
         identity = az.run("identity", "create", "--resource-group", rg, "--name", identity_name,
                           "--location", config["AZURE_LOCATION"])
-    for scope, role in (
-        (acr["id"], "AcrPull"),
-        (ai["id"], "Cognitive Services User"),
-        (ai["id"], "Cognitive Services OpenAI User"),
-    ):
+    for scope, role in runtime_role_scopes(acr["id"], ai["id"], project["id"], insights["id"]):
         ensure_role(az, identity["principalId"], scope, role)
-    env_rg, env_name = config["AZURE_ENVIRONMENT_RESOURCE_GROUP"], config["AZURE_CONTAINERAPP_ENVIRONMENT"]
-    environment = named(az.run("containerapp", "env", "list", "--resource-group", env_rg), env_name)
-    if environment is None:
-        environment = az.run(
-            "containerapp", "env", "create", "--resource-group", env_rg, "--name", env_name,
-            "--location", config["AZURE_LOCATION"], "--logs-destination", "none",
-        )
+    environment = ensure_container_environment(az, config, express=express)
     tag = "build-" + uuid.uuid4().hex[:12]
     image = f"{acr['loginServer']}/quote-intake-api:{tag}"
     az.run("acr", "build", "--registry", acr_name, "--resource-group", acr_rg,
@@ -270,6 +457,9 @@ def deploy(config: dict[str, str], *, reuse_app: bool = False) -> str:
         f"AZURE_CLIENT_ID={identity['clientId']}", f"MISTRAL_DOCUMENT_AI_ENDPOINT={endpoint}",
         f"MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME={config['MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME']}",
         f"MODEL_DEPLOYMENT_NAME={config['MODEL_DEPLOYMENT_NAME']}",
+        f"AZURE_AI_PROJECT_NAME={config['AZURE_AI_PROJECT_NAME']}",
+        f"AZURE_AI_PROJECT_ENDPOINT={project_endpoint}",
+        f"APPLICATIONINSIGHTS_CONNECTION_STRING={insights['properties']['ConnectionString']}",
     ]
     if app:
         existing_environment = app["properties"].get("environmentId") or app["properties"].get("managedEnvironmentId", "")
@@ -293,6 +483,8 @@ def deploy(config: dict[str, str], *, reuse_app: bool = False) -> str:
     url = "https://" + deployed["properties"]["configuration"]["ingress"]["fqdn"]
     print("API_URL=" + url)
     print("MISTRAL_DOCUMENT_AI_ENDPOINT=" + endpoint)
+    print("AZURE_AI_PROJECT_ENDPOINT=" + project_endpoint)
+    print("AZURE_APPLICATION_INSIGHTS_RESOURCE_ID=" + insights["id"])
     print("Waiting for health. RBAC can take several minutes; no alternate credentials will be used.")
     for attempt in range(12):
         try:
@@ -313,16 +505,22 @@ def main() -> int:
     parser.add_argument("--env-file", type=Path, required=True)
     parser.add_argument("--apply", action="store_true", help="Create/update resources and incur Azure charges")
     parser.add_argument("--update-existing-app", action="store_true")
+    parser.add_argument(
+        "--express", action="store_true",
+        help="Host the API in Container Apps Express (preview); requires containerapp extension 1.3.0b5",
+    )
     args = parser.parse_args()
     try:
         config = load_config(args.env_file)
         if not args.apply:
             print("Configuration valid. No Azure calls made.")
-            print("With --apply: reuse named resources; create missing groups/account/models/ACR/identity/environment/API.")
+            print("API hosting: " + ("Container Apps Express (preview; containerapp 1.3.0b5 required)." if args.express
+                                     else "standard Container Apps (Workload Profiles for new environments)."))
+            print("With --apply: reuse named resources; create missing groups/Foundry account/project/models/monitoring/ACR/identity/environment/API.")
             print("No resource deletion; existing model deployments are never overwritten.")
             print("Existing API update requires --update-existing-app. Review docs/azure-runbook.md first.")
             return 0
-        deploy(config, reuse_app=args.update_existing_app)
+        deploy(config, reuse_app=args.update_existing_app, express=args.express)
         return 0
     except (DeploymentError, KeyError) as exc:
         print(f"Deployment stopped: {exc}", file=sys.stderr)

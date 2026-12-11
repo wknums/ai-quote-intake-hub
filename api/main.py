@@ -12,6 +12,7 @@ from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api import services
+from api.observability import RequestTelemetry, lifespan
 from api.auth import authenticate
 from api.config import ConfigurationError, get_settings
 from api.validation import (
@@ -85,8 +86,10 @@ class RuntimeGuard:
 app = FastAPI(
     title="Quote Intake API", version="1.0.0",
     docs_url=None, redoc_url=None, openapi_url=None,
+    lifespan=lifespan,
 )
 app.add_middleware(RuntimeGuard)
+app.add_middleware(RequestTelemetry)
 
 
 @app.exception_handler(StarletteHTTPException)

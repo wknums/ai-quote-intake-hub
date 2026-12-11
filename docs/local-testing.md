@@ -3,27 +3,79 @@
 Complete Entra setup and fill a private `.env_dev` as described in
 [Azure setup](azure-runbook.md) first. Use synthetic documents only.
 
+## Choose and load the environment in each terminal
+
+Commands below include **PowerShell** and **Git Bash on Windows** alternatives.
+Run from the repository root. Before any environment-dependent command, use
+[Azure setup's file-selection and shell-loading blocks](azure-runbook.md#3-create-one-private-configuration-file-per-environment)
+to choose `.env_dev`, `.env_test` or `.env_prod` and load it into that terminal.
+For direct Python execution, also use the virtual environment and dependencies
+installed in [Azure setup](azure-runbook.md#1-prepare-access-and-tools).
+
+Use the same selected file in both the API and UI terminals. Setting `ENV_FILE`
+alone does not refresh settings already loaded into the shell. After editing the
+file, reload it in each terminal and restart the API/UI. Start a fresh terminal
+when switching environments to avoid stale settings. Build/smoke commands do
+not require an environment file or sign-in.
+
+Existing env files now also need `AZURE_AI_PROJECT_NAME` and
+`AZURE_AI_PROJECT_ENDPOINT`. Both model deployments must be visible in that
+project and hosted by its parent Foundry resource, not external connections.
+The signed-in API developer/container identity needs **Foundry User** on the
+project in addition to the account inference roles in Azure setup.
+
+For the user performing installation, the optional
+[permissions script](azure-runbook.md#optional-assign-runtime-and-local-installer-permissions)
+assigns those model/project roles plus the API's `QuoteIntake.Invoke` role.
+Run it after Azure resources exist, then reload the environment file and refresh
+sign-in/tokens. Its saved `AZURE_CLIENT_ID` does not change local credential
+selection while `AZURE_HOSTED=false`.
+
+Application Insights export is off for local Python and local containers by
+default; the hosted API receives its routing setting and ingestion identity
+role from deployment. When Streamlit targets the hosted API, inspect its
+Application Insights request/dependency traces as part of acceptance.
+
 ## Option A: run Python directly
 
-From the repository root:
+After loading the file in the first terminal:
+
+**PowerShell**
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements-dev.txt
-az login --tenant <your-tenant-id>
-$env:ENV_FILE = '.env_dev'
+az login --tenant "$env:AZURE_TENANT_ID"
+if ($LASTEXITCODE -ne 0) { throw "Azure sign-in failed." }
+az account set --subscription "$env:AZURE_SUBSCRIPTION_ID"
+if ($LASTEXITCODE -ne 0) { throw "Subscription selection failed." }
 .\.venv\Scripts\python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-In a second terminal at the same root:
+**Git Bash**
+
+```bash
+az login --tenant "$AZURE_TENANT_ID" &&
+az account set --subscription "$AZURE_SUBSCRIPTION_ID" &&
+./.venv/Scripts/python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+In a second terminal at the same root, repeat the file-selection and loading
+blocks linked above, then run:
+
+**PowerShell**
 
 ```powershell
-$env:ENV_FILE = '.env_dev'
 .\.venv\Scripts\python -m streamlit run ui\app.py --server.address 127.0.0.1 --server.maxUploadSize 50 --browser.gatherUsageStats false
 ```
 
-For a local API use `API_URL=http://localhost:8000`. To test the hosted API,
-use its HTTPS URL instead and do not start a local API.
+**Git Bash**
+
+```bash
+./.venv/Scripts/python -m streamlit run ui/app.py --server.address 127.0.0.1 --server.maxUploadSize 50 --browser.gatherUsageStats false
+```
+
+For a local API set `API_URL=http://localhost:8000` in the chosen file **before
+loading it**. To test the hosted API, use its HTTPS URL instead and do not start
+a local API.
 Open **http://127.0.0.1:8501**.
 
 ## Option B: Podman or Docker Desktop (Linux containers)
@@ -35,7 +87,17 @@ The same Dockerfiles, OCI images and Python wrapper support both engines.
    and start its Linux machine using Podman's supported setup instructions.
    Check **one** engine:
 
+   **PowerShell**
+
    ```powershell
+   docker info
+   # OR
+   podman info
+   ```
+
+   **Git Bash**
+
+   ```bash
    docker info
    # OR
    podman info
@@ -44,18 +106,38 @@ The same Dockerfiles, OCI images and Python wrapper support both engines.
 2. Install only the local wrapper dependency, if you have not installed the full
    development requirements:
 
+   **PowerShell**
+
    ```powershell
    python -m pip install python-dotenv==1.2.1
    ```
 
+   **Git Bash**
+
+   ```bash
+   python -m pip install python-dotenv==1.2.1
+   ```
+
 3. Run the following with `docker`, or replace **every** `--engine docker`
-   with `--engine podman`:
+   with `--engine podman`. Load the chosen file in this terminal first as
+   described above; `login` and `up` use its path:
+
+   **PowerShell**
 
    ```powershell
    python -m scripts.containers --engine docker build
    python -m scripts.containers --engine docker smoke
-   python -m scripts.containers --engine docker --env-file .env_dev login
-   python -m scripts.containers --engine docker --env-file .env_dev up
+   python -m scripts.containers --engine docker --env-file "$env:ENV_FILE" login
+   python -m scripts.containers --engine docker --env-file "$env:ENV_FILE" up
+   ```
+
+   **Git Bash**
+
+   ```bash
+   python -m scripts.containers --engine docker build
+   python -m scripts.containers --engine docker smoke
+   python -m scripts.containers --engine docker --env-file "$ENV_FILE" login
+   python -m scripts.containers --engine docker --env-file "$ENV_FILE" up
    ```
 
    `smoke` needs no environment file or Azure sign-in. It checks API/UI
@@ -78,8 +160,16 @@ The same Dockerfiles, OCI images and Python wrapper support both engines.
    HTTP status. Missing permissions must fail, never silently use a key.
 7. Stop only this environment's containers:
 
+   **PowerShell**
+
    ```powershell
-   python -m scripts.containers --engine docker --env-file .env_dev down
+   python -m scripts.containers --engine docker --env-file "$env:ENV_FILE" down
+   ```
+
+   **Git Bash**
+
+   ```bash
+   python -m scripts.containers --engine docker --env-file "$ENV_FILE" down
    ```
 
    The wrapper refuses to delete containers/volumes belonging to another
@@ -93,8 +183,16 @@ The same Dockerfiles, OCI images and Python wrapper support both engines.
 Builds use verified HTTPS to PyPI by default. If your network requires an
 approved mirror, supply its noncredential HTTPS URL:
 
+**PowerShell**
+
 ```powershell
-python -m scripts.containers --engine docker --index-url https://<approved-package-host>/simple/ build
+python -m scripts.containers --engine docker --index-url "https://<approved-package-host>/simple/" build
+```
+
+**Git Bash**
+
+```bash
+python -m scripts.containers --engine docker --index-url "https://<approved-package-host>/simple/" build
 ```
 
 No URL credentials/query tokens, `--trusted-host`, disabled TLS verification,
@@ -108,8 +206,17 @@ TLS to make a build succeed.
 interactive development. The default **production** target excludes it and
 uses managed identity when hosted on Azure:
 
+**PowerShell**
+
 ```powershell
 docker build --target production -f api\Dockerfile -t quote-intake-api:production .
+# Same command with podman instead of docker.
+```
+
+**Git Bash**
+
+```bash
+docker build --target production -f api/Dockerfile -t quote-intake-api:production .
 # Same command with podman instead of docker.
 ```
 

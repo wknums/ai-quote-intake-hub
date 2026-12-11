@@ -1,10 +1,14 @@
-"""OCR and schema structuring, without preview agent lifecycle or storage dependencies."""
+"""Project-governed Foundry inference without per-request agents or stored documents."""
 
 import base64
 import json
 import logging
+from urllib.parse import quote, urlsplit
 
 import httpx
+from opentelemetry import trace
+from opentelemetry.propagate import inject
+from opentelemetry.trace import SpanKind, Status, StatusCode
 from azure.core.exceptions import ClientAuthenticationError
 from azure.identity import CredentialUnavailableError
 from starlette.concurrency import run_in_threadpool
@@ -14,6 +18,8 @@ from api.validation import MIME_TYPES, finalize_extraction, parse_json
 
 logger = logging.getLogger(__name__)
 AI_SCOPE = "https://cognitiveservices.azure.com/.default"
+PROJECT_SCOPE = "https://ai.azure.com/.default"
+tracer = trace.get_tracer(__name__)
 
 
 class UpstreamError(RuntimeError):
@@ -24,17 +30,53 @@ class UpstreamError(RuntimeError):
 
 async def _post(path: str, payload: dict) -> dict:
     settings = get_settings()
+    is_ocr = path == "/providers/mistral/azure/ocr"
+    deployment = settings.ocr_deployment if is_ocr else settings.model_deployment
+    endpoint = settings.cognitive_endpoint if is_ocr else settings.project_endpoint
+    with tracer.start_as_current_span(
+        "foundry.ocr" if is_ocr else "foundry.responses",
+        kind=SpanKind.CLIENT, record_exception=False, set_status_on_exception=False,
+        attributes={"gen_ai.system": "azure.ai.foundry", "gen_ai.request.model": deployment,
+                    "foundry.project.name": settings.project_name,
+                    "server.address": urlsplit(endpoint).hostname or ""},
+    ) as span:
+        try:
+            return await _project_inference(settings.project_endpoint, endpoint, path, deployment, payload)
+        except UpstreamError:
+            span.set_status(Status(StatusCode.ERROR, "Foundry inference failed"))
+            raise
+
+
+async def _project_inference(project_endpoint: str, endpoint: str, path: str, deployment: str, payload: dict) -> dict:
     try:
         with create_credential() as credential:
-            token = await run_in_threadpool(credential.get_token, AI_SCOPE)
-        async with httpx.AsyncClient(timeout=300.0, follow_redirects=False, trust_env=False) as client:
-            response = await client.post(
-                settings.cognitive_endpoint + path,
-                headers={"Authorization": f"Bearer {token.token}"},
-                json=payload,
-            )
-            response.raise_for_status()
-            result = parse_json(response.content)
+            project_token = await run_in_threadpool(credential.get_token, PROJECT_SCOPE)
+            project_headers = {"Authorization": f"Bearer {project_token.token}"}
+            inject(project_headers)
+            async with httpx.AsyncClient(timeout=300.0, follow_redirects=False, trust_env=False) as client:
+                # Check membership before sending any document, including on the OCR provider route.
+                membership = await client.get(
+                    f"{project_endpoint}/deployments/{quote(deployment, safe='')}",
+                    params={"api-version": "v1"},
+                    headers=project_headers,
+                )
+                membership.raise_for_status()
+                model = parse_json(membership.content)
+                if (
+                    not isinstance(model, dict)
+                    or model.get("name") != deployment
+                    or model.get("type") != "ModelDeployment"
+                    or model.get("connectionName")
+                ):
+                    raise UpstreamError("Model must be a deployment of the project's parent Foundry account")
+                token = (
+                    await run_in_threadpool(credential.get_token, AI_SCOPE)
+                    if path == "/providers/mistral/azure/ocr" else project_token
+                )
+                headers = {**project_headers, "Authorization": f"Bearer {token.token}"}
+                response = await client.post(endpoint + path, headers=headers, json=payload)
+                response.raise_for_status()
+                result = parse_json(response.content)
     except (ClientAuthenticationError, CredentialUnavailableError) as exc:
         logger.warning("Downstream Azure credential unavailable")
         raise UpstreamError("Server Azure identity is unavailable", 503) from exc
@@ -107,9 +149,10 @@ async def extract_documents(documents: list[tuple[bytes, str]], schema: dict) ->
     for number, (content, ext) in enumerate(documents, 1):
         result = await ocr_text(content, ext)
         texts.append(f"--- Document {number} ---\n{result['text']}")
-    result = await _post("/openai/v1/chat/completions", {
+    result = await _post("/openai/v1/responses", {
         "model": get_settings().model_deployment,
-        "messages": [
+        "store": False,
+        "input": [
             {"role": "system", "content": (
                 "Extract evidenced information into exactly one JSON object conforming to the supplied "
                 "JSON Schema. No markdown. Use null only where allowed. Preserve numbers; use "
@@ -117,11 +160,26 @@ async def extract_documents(documents: list[tuple[bytes, str]], schema: dict) ->
             )},
             {"role": "user", "content": json.dumps({"schema": schema, "documents": texts})},
         ],
-        "response_format": {"type": "json_object"},
+        "text": {"format": {"type": "json_object"}},
     })
     try:
-        text = result["choices"][0]["message"]["content"]
-        if not isinstance(text, str):
+        if result.get("status") != "completed":
+            raise ValueError("Incomplete extraction response")
+        output = result["output"]
+        if not isinstance(output, list):
+            raise ValueError("Invalid extraction output")
+        fragments = []
+        for message in output:
+            if not isinstance(message, dict):
+                raise ValueError("Invalid extraction output")
+            if message.get("type") != "message":
+                continue
+            for part in message["content"]:
+                if not isinstance(part, dict) or part.get("type") != "output_text" or not isinstance(part.get("text"), str):
+                    raise ValueError("Missing or refused extraction text")
+                fragments.append(part["text"])
+        text = "".join(fragments)
+        if not text:
             raise ValueError("Missing extraction text")
         return finalize_extraction(parse_json(text), schema)
     except (KeyError, IndexError, TypeError, ValueError, UnicodeError, RecursionError) as exc:

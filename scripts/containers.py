@@ -21,6 +21,7 @@ LABEL = "io.quote-intake.project"
 RUNTIME_KEYS = (
     "AZURE_TENANT_ID", "API_ENTRA_CLIENT_ID", "MISTRAL_DOCUMENT_AI_ENDPOINT",
     "MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME", "MODEL_DEPLOYMENT_NAME",
+    "AZURE_AI_PROJECT_NAME", "AZURE_AI_PROJECT_ENDPOINT",
 )
 
 
@@ -79,7 +80,7 @@ def load_runtime(path: Path) -> dict[str, str]:
         raise ContainerError("Credentials are not allowed in environment files")
     config = {k: values.get(k, "") for k in RUNTIME_KEYS}
     if any(not isinstance(value, str) or not value.strip() for value in config.values()):
-        raise ContainerError("Fill tenant/API client IDs, AI endpoint and both deployment names")
+        raise ContainerError("Fill tenant/API client IDs, Foundry account/project endpoints, project name and both deployment names")
     return config
 
 
@@ -158,6 +159,8 @@ def smoke(engine: Engine) -> None:
         "API_ENTRA_CLIENT_ID": "22222222-2222-4222-8222-222222222222",
         "MISTRAL_DOCUMENT_AI_ENDPOINT": "https://example.cognitiveservices.azure.com",
         "MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME": "test-ocr", "MODEL_DEPLOYMENT_NAME": "test-text",
+        "AZURE_AI_PROJECT_NAME": "smoke-test",
+        "AZURE_AI_PROJECT_ENDPOINT": "https://example.services.ai.azure.com/api/projects/smoke-test",
     }
     try:
         start(engine, project, config, api_port=18000, ui_port=18501, cache=False)

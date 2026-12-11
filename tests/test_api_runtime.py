@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from api import auth, main, services, validation
+from api import auth, main, observability, services, validation
 
 TENANT = "11111111-1111-4111-8111-111111111111"
 CLIENT = "22222222-2222-4222-8222-222222222222"
@@ -45,6 +45,8 @@ def runtime(monkeypatch, signing_key):
         "MISTRAL_DOCUMENT_AI_ENDPOINT": "https://unit-test.cognitiveservices.azure.com",
         "MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME": "ocr-deployment",
         "MODEL_DEPLOYMENT_NAME": "json-deployment", "AZURE_HOSTED": "false",
+        "AZURE_AI_PROJECT_NAME": "test-project",
+        "AZURE_AI_PROJECT_ENDPOINT": "https://unit-test.services.ai.azure.com/api/projects/test-project",
     }.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(auth, "jwks_client", lambda _tenant: SimpleNamespace(
@@ -73,6 +75,13 @@ def headers(signing_key, changes=None, remove=()):
 
 def body(schema=SCHEMA, encoded=ENCODED, filename="document.pdf"):
     return {"document_base64": encoded, "filename": filename, "schema": schema}
+
+
+def model_response(text):
+    return {"status": "completed", "output": [
+        {"type": "reasoning"},
+        {"type": "message", "content": [{"type": "output_text", "text": text}]},
+    ]}
 
 
 @pytest.mark.parametrize("path", BUSINESS_PATHS)
@@ -306,7 +315,7 @@ def test_upstream_bad_ocr_and_schema_structuring(runtime, monkeypatch):
     async def structured(path, _payload):
         if path.endswith("/ocr"):
             return {"pages": [{"markdown": "synthetic"}]}
-        return {"choices": [{"message": {"content": '{"value":"synthetic"}'}}]}
+        return model_response('{"value":"synthetic"}')
     monkeypatch.setattr(services, "_post", structured)
     assert asyncio.run(services.extract_documents([(PDF, ".pdf")], SCHEMA)) == {"value": "synthetic"}
 
@@ -319,12 +328,14 @@ def test_upstream_errors_are_sanitized_non_success(runtime, signing_key, monkeyp
         def __exit__(self, *_args):
             return False
         def get_token(self, scope):
-            assert scope == "https://cognitiveservices.azure.com/.default"
+            assert scope in (services.AI_SCOPE, services.PROJECT_SCOPE)
             return SimpleNamespace(token="synthetic-downstream-token")
     monkeypatch.setattr(services, "create_credential", Credential)
     def handler(request):
         assert request.headers["Authorization"] == "Bearer synthetic-downstream-token"
         assert "api-key" not in request.headers
+        if request.method == "GET":
+            return httpx.Response(200, json={"name": "ocr-deployment", "type": "ModelDeployment"})
         if kind == "timeout":
             raise httpx.ReadTimeout("PRIVATE", request=request)
         if kind == "connection":
@@ -391,7 +402,7 @@ def test_both_model_paths_reject_successful_empty_objects(runtime, signing_key, 
     async def empty_result(path, _payload):
         if path.endswith("/ocr"):
             return {"document_annotation": {}, "pages": [{"markdown": "synthetic input text"}]}
-        return {"choices": [{"message": {"content": "{}"}}]}
+        return model_response("{}")
     monkeypatch.setattr(services, "_post", empty_result)
     optional_schema = {"type": "object", "properties": {"value": {"type": ["string", "null"]}}}
     native = runtime.post("/tools/ocr_json", json=body(schema=optional_schema), headers=headers(signing_key))
@@ -401,3 +412,140 @@ def test_both_model_paths_reject_successful_empty_objects(runtime, signing_key, 
     )
     assert native.status_code == extracted.status_code == 502
     assert native.json()["success"] is extracted.json()["success"] is False
+
+
+def test_project_registry_governs_ocr_and_project_responses(runtime, signing_key, monkeypatch):
+    scopes, requests = [], []
+
+    class Credential:
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+        def get_token(self, scope):
+            scopes.append(scope)
+            return SimpleNamespace(token="project-token" if scope == services.PROJECT_SCOPE else "ocr-token")
+
+    monkeypatch.setattr(services, "create_credential", Credential)
+
+    def handler(request):
+        requests.append(request)
+        if request.method == "GET":
+            assert request.url.host == "unit-test.services.ai.azure.com"
+            assert request.url.params["api-version"] == "v1"
+            assert request.headers["Authorization"] == "Bearer project-token"
+            return httpx.Response(200, json={"name": request.url.path.rsplit("/", 1)[-1], "type": "ModelDeployment"})
+        if request.url.path.endswith("/ocr"):
+            assert request.url.host == "unit-test.cognitiveservices.azure.com"
+            assert request.headers["Authorization"] == "Bearer ocr-token"
+            return httpx.Response(200, json={"pages": [{"markdown": "synthetic"}]})
+        assert request.url.path == "/api/projects/test-project/openai/v1/responses"
+        assert request.headers["Authorization"] == "Bearer project-token"
+        payload = json.loads(request.content)
+        assert payload["model"] == "json-deployment" and payload["store"] is False
+        assert payload["text"]["format"]["type"] == "json_object"
+        return httpx.Response(200, json=model_response('{"value":"synthetic"}'))
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(services.httpx, "AsyncClient", lambda **kwargs: real_client(
+        transport=httpx.MockTransport(handler), **kwargs,
+    ))
+    result = runtime.post("/extract", headers=headers(signing_key),
+                          files={"files": ("synthetic.pdf", PDF, "application/pdf")},
+                          data={"schema": json.dumps(SCHEMA)})
+    assert result.status_code == 200 and result.json()["data"] == {"value": "synthetic"}
+    assert [request.method for request in requests] == ["GET", "POST", "GET", "POST"]
+    assert scopes == [services.PROJECT_SCOPE, services.AI_SCOPE, services.PROJECT_SCOPE]
+
+
+@pytest.mark.parametrize("membership", [
+    {"name": "different", "type": "ModelDeployment"},
+    {"name": "ocr-deployment", "type": "ExternalDeployment"},
+    {"name": "ocr-deployment", "type": "ModelDeployment", "connectionName": "external-account"},
+    None,
+])
+def test_invalid_project_membership_never_sends_document(runtime, signing_key, monkeypatch, membership):
+    from unittest.mock import MagicMock
+
+    credential = MagicMock()
+    credential.__enter__.return_value = credential
+    credential.get_token.return_value = SimpleNamespace(token="synthetic")
+    monkeypatch.setattr(services, "create_credential", lambda: credential)
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json=membership)
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(services.httpx, "AsyncClient", lambda **kwargs: real_client(
+        transport=httpx.MockTransport(handler), **kwargs,
+    ))
+    result = runtime.post("/tools/ocr_json", headers=headers(signing_key), json=body())
+    assert result.status_code == 502
+    assert len(requests) == 1 and requests[0].method == "GET"
+    assert requests[0].content == b""
+
+
+@pytest.mark.parametrize("response", [
+    {"status": "incomplete", "output": []},
+    {"status": "completed", "output": [None]},
+    {"status": "completed", "output": [{"type": "message", "content": [{"type": "refusal"}]}]},
+])
+def test_incomplete_or_refused_project_responses_fail(runtime, monkeypatch, response):
+    async def post(path, _payload):
+        return {"pages": [{"markdown": "synthetic"}]} if path.endswith("/ocr") else response
+    monkeypatch.setattr(services, "_post", post)
+    with pytest.raises(services.UpstreamError, match="Model output"):
+        asyncio.run(services.extract_documents([(PDF, ".pdf")], SCHEMA))
+
+
+def test_request_telemetry_excludes_documents_headers_and_queries(runtime, signing_key, monkeypatch):
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider(shutdown_on_exit=False)
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(observability, "tracer", provider.get_tracer("test"))
+    try:
+        result = runtime.post("/tools/ocr_json?private=PRIVATE_QUERY",
+                              headers={**headers(signing_key), "X-Private": "PRIVATE_HEADER"},
+                              json={"document_base64": "PRIVATE_DOCUMENT", "filename": "private.pdf", "schema": SCHEMA})
+        assert result.status_code == 400
+        spans = exporter.get_finished_spans()
+        assert len(spans) == 1
+        assert spans[0].attributes["http.route"] == "/tools/ocr_json"
+        assert spans[0].attributes["http.response.status_code"] == 400
+        assert "PRIVATE" not in str(spans[0].attributes) + str(spans[0].events)
+    finally:
+        provider.shutdown()
+
+
+def test_hosted_telemetry_requires_routing_and_uses_identity(monkeypatch):
+    from unittest.mock import MagicMock
+
+    monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.setenv("AZURE_HOSTED", "true")
+    monkeypatch.delenv("APPLICATIONINSIGHTS_CONNECTION_STRING", raising=False)
+
+    async def start():
+        async with observability.lifespan(None):
+            pass
+
+    from api.config import ConfigurationError
+    with pytest.raises(ConfigurationError, match="APPLICATIONINSIGHTS_CONNECTION_STRING"):
+        asyncio.run(start())
+    monkeypatch.setenv("APPLICATIONINSIGHTS_CONNECTION_STRING", "synthetic-routing-identifier")
+    credential = MagicMock()
+    credential.__enter__.return_value = credential
+    monkeypatch.setattr(observability, "create_credential", lambda: credential)
+    configure = MagicMock()
+    monkeypatch.setattr(observability, "configure_azure_monitor", configure)
+    asyncio.run(start())
+    options = configure.call_args.kwargs
+    assert options["credential"] is credential
+    assert options["disable_offline_storage"] is True
+    assert options["enable_live_metrics"] is False
+    assert all(not option["enabled"] for option in options["instrumentation_options"].values())

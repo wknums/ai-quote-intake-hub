@@ -1,6 +1,7 @@
 """Explicit, nonsecret configuration and deliberately narrow credential selection."""
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -72,6 +73,8 @@ class Settings:
     cognitive_endpoint: str
     ocr_deployment: str
     model_deployment: str
+    project_name: str
+    project_endpoint: str
 
     @property
     def issuer(self) -> str:
@@ -83,11 +86,7 @@ class Settings:
         return self.client_id, f"api://{self.client_id}"
 
 
-def get_settings() -> Settings:
-    load_environment()
-    tenant = required_uuid("AZURE_TENANT_ID")
-    client = required_uuid("API_ENTRA_CLIENT_ID")
-    endpoint = required("MISTRAL_DOCUMENT_AI_ENDPOINT").rstrip("/")
+def validate_account_endpoint(endpoint: str) -> None:
     try:
         url = urlsplit(endpoint)
         port = url.port
@@ -105,9 +104,48 @@ def get_settings() -> Settings:
         or url.fragment
     ):
         raise ConfigurationError("MISTRAL_DOCUMENT_AI_ENDPOINT must be an Azure account HTTPS base URL")
+
+
+def validate_project_endpoint(endpoint: str, account_endpoint: str, project_name: str) -> None:
+    validate_account_endpoint(account_endpoint)
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{1,63}", project_name):
+        raise ConfigurationError("AZURE_AI_PROJECT_NAME must be a valid 2..64 character project name")
+    try:
+        url = urlsplit(endpoint)
+        port = url.port
+    except ValueError as exc:
+        raise ConfigurationError("Invalid AZURE_AI_PROJECT_ENDPOINT") from exc
+    account_host = urlsplit(account_endpoint).hostname
+    if (
+        url.scheme != "https"
+        or not url.hostname
+        or not url.hostname.endswith(".services.ai.azure.com")
+        or url.hostname.removesuffix(".services.ai.azure.com")
+        != (account_host or "").split(".")[0]
+        or url.username
+        or url.password
+        or port not in (None, 443)
+        or url.path.casefold() != f"/api/projects/{project_name}".casefold()
+        or url.query
+        or url.fragment
+    ):
+        raise ConfigurationError(
+            "AZURE_AI_PROJECT_ENDPOINT must identify the chosen project in the same Foundry account"
+        )
+
+
+def get_settings() -> Settings:
+    load_environment()
+    tenant = required_uuid("AZURE_TENANT_ID")
+    client = required_uuid("API_ENTRA_CLIENT_ID")
+    endpoint = required("MISTRAL_DOCUMENT_AI_ENDPOINT").rstrip("/")
+    project_name = required("AZURE_AI_PROJECT_NAME")
+    project_endpoint = required("AZURE_AI_PROJECT_ENDPOINT").rstrip("/")
+    validate_project_endpoint(project_endpoint, endpoint, project_name)
     hosted()  # Reject typos rather than selecting a different credential mode.
     return Settings(
         tenant, client, endpoint,
         required("MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME"),
         required("MODEL_DEPLOYMENT_NAME"),
+        project_name, project_endpoint,
     )

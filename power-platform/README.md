@@ -13,10 +13,24 @@ Never remove it until the [runbook](../docs/power-platform-runbook.md) gates pas
 
 From the repository root, Python 3.11+ with its standard library:
 
-```text
+**PowerShell**
+
+```powershell
+python power-platform\scripts\package_solution.py pack --output power-platform\build\AIQuoteIntakeHub_unmanaged.zip
+python -m unittest discover -s tests -p test_power_platform.py -v
+```
+
+**Git Bash on Windows**
+
+```bash
 python power-platform/scripts/package_solution.py pack --output power-platform/build/AIQuoteIntakeHub_unmanaged.zip
 python -m unittest discover -s tests -p test_power_platform.py -v
 ```
+
+These offline commands do not need an environment file or Azure sign-in. For
+Azure/API operations, first [select and load the chosen environment file](../docs/azure-runbook.md#3-create-one-private-configuration-file-per-environment)
+in each terminal using its PowerShell or Git Bash block. Dataverse environment
+variables and connector sign-ins still need the maker/admin steps in the runbook.
 
 The command sorts entries, fixes ZIP timestamps/permissions, and validates every
 JSON/XML member. Repeating it with unchanged source produces identical bytes on
@@ -27,9 +41,23 @@ import certification. Generate a candidate and import into a disposable
 environment with every flow OFF. See the runbook for import dependencies and
 manual app/BPF reconstruction if the receiving platform rejects the metadata.
 
-`scripts/package_solution.py sanitize --archive <local-export.zip> --output <empty-directory>`
-recreates the neutral source from the original archive without logging source
-names or values. Do not copy the original archive into this repository.
+To recreate the neutral source from an original archive, use the matching shell
+block below, replacing both private paths. The output must be an empty directory.
+The sanitizer does not log source names or values. Do not copy the original
+archive into this repository.
+
+**PowerShell**
+
+```powershell
+python power-platform\scripts\package_solution.py sanitize --archive "C:\private\local-export.zip" --output "C:\private\neutral-source"
+```
+
+**Git Bash on Windows**
+
+```bash
+python power-platform/scripts/package_solution.py sanitize --archive "C:/private/local-export.zip" --output "C:/private/neutral-source"
+```
+
 Branding is inferred from component metadata, never embedded as a forbidden-name
 literal. The script renames identifier tokens and file references, not GUIDs.
 The sanitizer expects the inspected 21-member export; a different export requires
