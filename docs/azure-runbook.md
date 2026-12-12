@@ -437,6 +437,24 @@ If updating an existing API is intentional, additionally pass
 review the existing app first. An existing app in a different environment is
 not moved.
 
+If resource discovery fails with **Service Unavailable**, Azure Resource Manager
+may return an HTML error page. The Container Apps CLI can then report
+`JSONDecodeError` while handling that response; this does not by itself mean your
+environment file or deployment JSON is malformed.
+
+The deployer retries read-only `list`, `show`, and explicit REST `GET` commands
+for service-unavailable, gateway, or throttling errors (HTTP 429/502/503/504).
+It waits 5, 10, then 20 seconds, reports each retry, and stops after four failed
+attempts. It never treats a failed lookup as a missing resource or automatically
+replays a write command. Permission errors and JSON errors without an explicit
+transient service error still stop immediately.
+
+If retries are exhausted, wait and rerun the same deployment command, keeping
+`--update-existing-app` when intentionally updating an existing API. Earlier
+steps may already have created resources; review them rather than deleting the
+app to bypass the update safeguard. Persistent failures warrant checking Azure
+Service Health and your network/proxy connectivity to Azure Resource Manager.
+
 ### Optional Container Apps Express (preview)
 
 The default remains standard Container Apps, using **Workload Profiles** for a
@@ -602,6 +620,11 @@ resources before granting anything, then creates only missing assignments:
 
 Role lookups stay scoped to each target resource. The helpers do not combine
 `--all` with `--scope`; Azure CLI rejects that combination.
+Entra `az ad` commands are tenant-scoped and must not receive `--subscription`.
+If an older helper stops at `ad signed-in-user show` with
+`unrecognized arguments: --subscription`, it failed before assigning the
+installer's API role. Use the corrected helper and rerun the `--apply` command
+above; do not broaden permissions to fix that CLI argument error.
 
 It **saves the resolved managed identity client ID to `AZURE_CLIENT_ID` in the
 chosen environment file**. Reload that file in every shell and leave
@@ -629,15 +652,18 @@ The application requires a project; there is no direct-account-only fallback.
 Before each model call it checks `/deployments/<name>` through that project's
 endpoint using an `https://ai.azure.com/.default` token. Missing permissions,
 missing deployments, and connection-backed aliases fail before document content
-is sent. Text extraction then uses the project's `/openai/v1/responses` with
+is sent. Classification and text extraction then use the project's `/openai/v1/responses` with
 `store=false`. Mistral OCR uses the parent account's
 `/providers/mistral/azure/ocr` endpoint with a Cognitive Services token.
 
 Projects share their parent account's model deployments and quotas; this check
 is not an exclusive project-level model-access boundary. Use separate Foundry
-accounts for stronger environment isolation. The separate Power Automate
-classifier must also use an approved deployment in the chosen Foundry account;
-it does not inherit the API's membership checks.
+accounts for stronger environment isolation. Power Automate classification calls
+the protected API's `/tools/classify`, not a model endpoint, and inherits the
+same checks. The API controls its deployment through `MODEL_DEPLOYMENT_NAME`.
+Flow connection users need the API role/scope, not direct Foundry inference roles.
+The native OCR provider route is on the Azure Foundry parent account; it is not
+an external model endpoint or a project-level Responses route.
 
 ### Application Insights configuration
 

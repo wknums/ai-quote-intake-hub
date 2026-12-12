@@ -6,15 +6,18 @@ source for email classification and insurance schedule extraction.
 
 ## Follow these guides in order
 
-1. [Azure and Microsoft Entra setup](docs/azure-runbook.md):
+1. [Azure and Microsoft Entra setup and API container deployment](docs/azure-runbook.md):
    prepare a private `.env_dev` (or `.env_test`, `.env_prod`), reuse named
-   resources, and create missing resources. Optional scripts can
+   resources, create missing resources, and **deploy the API container to Azure**
+   using [runbook step 5](docs/azure-runbook.md#5-review-then-deploy-explicitly)
+   ([commands below](#deploy-the-api-container-to-azure)). Optional scripts can
    [automate Entra setup](docs/azure-runbook.md#option-a-automate-the-app-registration)
    and [assign managed-identity/local-user permissions](docs/azure-runbook.md#optional-assign-runtime-and-local-installer-permissions).
    Their `--apply` runs save resulting IDs into the chosen environment file.
 2. [Local API and Streamlit testing](docs/local-testing.md):
    run Python directly, or use **Podman or Docker Desktop** with the same images
-   and commands. No Compose dependency.
+   and commands. No Compose dependency. To keep the API in Azure and run only
+   the tester locally, follow [Test local Streamlit against the Azure API](#test-local-streamlit-against-the-azure-api).
 3. [D365 / Power Apps / Power Automate runbook](docs/power-platform-runbook.md):
    import the sanitized candidate, configure signed-in connections, validate
    email classification/OCR, publish the model-driven app, and enable only
@@ -40,11 +43,165 @@ terminal and after edits; use a fresh terminal when switching environments.
 Offline tests and solution packaging below do not need an environment file or
 Azure sign-in.
 
+## Deploy the API container to Azure
+
+**"Step 5" is in the Azure runbook, not this README's guide list.** It is the
+[Review, then deploy explicitly](docs/azure-runbook.md#5-review-then-deploy-explicitly)
+section of guide 1 above.
+
+First complete **steps 1-4 of the Azure runbook**, including installing dependencies,
+configuring Entra, loading your private environment file into the current shell,
+and signing in to Azure. From the repository root, use **one** shell's block below.
+Run the preview first, review names, roles, costs and model terms, then run the
+`--apply` command only when ready to deploy.
+
+**PowerShell**
+
+```powershell
+# Preview only: no Azure calls or resource changes.
+.\.venv\Scripts\python -m scripts.deploy --env-file "$env:ENV_FILE"
+
+# After reviewing the preview: build and deploy to Azure.
+.\.venv\Scripts\python -m scripts.deploy --env-file "$env:ENV_FILE" --apply
+```
+
+**Git Bash on Windows**
+
+```bash
+# Preview only: no Azure calls or resource changes.
+./.venv/Scripts/python -m scripts.deploy --env-file "$ENV_FILE"
+
+# After reviewing the preview: build and deploy to Azure.
+./.venv/Scripts/python -m scripts.deploy --env-file "$ENV_FILE" --apply
+```
+
+The apply command builds the production API image in **Azure Container Registry**
+using ACR Tasks and deploys it to **Azure Container Apps**, creating or reusing the
+required resources. No local Docker/Podman daemon is required for this cloud build.
+The local API/UI testing guide does **not** deploy the container to Azure.
+
+To intentionally update an existing API, also add `--update-existing-app` to the
+apply command. **This replaces its runtime environment variables**; review the
+existing app first.
+
 API hosting defaults to standard Container Apps. The optional
 [`--express` deployment mode](docs/azure-runbook.md#optional-container-apps-express-preview)
 uses Container Apps Express with the same API image, managed identity, Foundry
 governance and Application Insights. Its CLI extension prerequisite is documented
 once in the Azure runbook.
+
+## Test local Streamlit against the Azure API
+
+This runs **only Streamlit on your computer**; requests go to the deployed Azure
+API. Do not start a local API or rebuild/redeploy the container for this test.
+
+1. Complete deployment above and note its printed `API_URL`. In a terminal at
+   the repository root, [select and load your private environment file](docs/azure-runbook.md#3-create-one-private-configuration-file-per-environment).
+   Use the [installed virtual environment/dependencies](docs/azure-runbook.md#1-prepare-access-and-tools).
+   Your signed-in user needs the API's `QuoteIntake.Invoke` app role and delegated
+   `access_as_user` consent. The configured `API_ENTRA_CLIENT_ID` must identify
+   that deployed API; the local UI user does not need Foundry inference roles.
+2. Replace `https://<deployed-api-hostname>` below with that deployment's HTTPS
+   origin (not an endpoint path). Run **one** shell's block. `AZURE_HOSTED=false`
+   keeps the local UI on Azure CLI authentication; the Azure API still uses its
+   own managed identity.
+
+   **PowerShell**
+
+   ```powershell
+   $env:AZURE_HOSTED = "false"
+   $env:API_URL = "https://<deployed-api-hostname>"
+   az login --tenant "$env:AZURE_TENANT_ID"
+   if ($LASTEXITCODE -ne 0) { throw "Azure sign-in failed." }
+   az account set --subscription "$env:AZURE_SUBSCRIPTION_ID"
+   if ($LASTEXITCODE -ne 0) { throw "Subscription selection failed." }
+   if ((Invoke-RestMethod -Uri "$env:API_URL/health" -ErrorAction Stop).status -ne "healthy") {
+       throw "Deployed API health check failed."
+   }
+   .\.venv\Scripts\python -m streamlit run ui\app.py --server.address 127.0.0.1 --server.maxUploadSize 50 --browser.gatherUsageStats false
+   ```
+
+   **Git Bash on Windows**
+
+   ```bash
+   export AZURE_HOSTED=false
+   export API_URL="https://<deployed-api-hostname>"
+   az login --tenant "$AZURE_TENANT_ID" &&
+   az account set --subscription "$AZURE_SUBSCRIPTION_ID" &&
+   curl --fail --show-error --silent "$API_URL/health" &&
+   ./.venv/Scripts/python -m streamlit run ui/app.py --server.address 127.0.0.1 --server.maxUploadSize 50 --browser.gatherUsageStats false
+   ```
+
+3. Open **http://127.0.0.1:8501** and confirm the displayed **API:** origin is
+   your Azure API. Try **OCR Text** with a small synthetic PDF/PNG/JPEG, then
+   test the other tabs with synthetic documents and a neutral schema. Confirm
+   the returned text/JSON, not just HTTP status. `/health` is anonymous: a healthy
+   response alone does **not** verify API authorization or model inference.
+   HTTP 401/403 requires correcting sign-in, API audience, consent or role
+   assignments, not adding a key. For **HTTP 403**, follow the
+   [API authorization troubleshooting steps](docs/local-testing.md#http-403-from-the-hosted-api);
+   deployment does not automatically assign the local tester's user an API role.
+
+### Extraction sequence and document/output view
+
+**Claims Processing**, **Document Extraction**, and **Structured OCR** use two
+API steps: OCR to text, then the configured Foundry JSON extractor with the target
+schema. Structured OCR accepts one document and uses `/extract`; Document
+Extraction accepts multiple documents. The JSON step uses the project's
+Responses API, not a separately registered agent. The native `/ocr_json` and
+`/tools/ocr_json` endpoints remain single-call Mistral annotation APIs for other
+callers.
+
+All four tabs show the input document on the **left** and output on the **right**
+in independently scrollable panels. PDF and image previews stay local to
+Streamlit; for multiple uploads, **Preview document** changes only the preview,
+not the set of documents submitted for processing.
+
+Existing virtual environments need the PDF preview extra:
+
+**PowerShell**
+
+```powershell
+.\.venv\Scripts\python -m pip install -r ui\requirements.txt
+```
+
+**Git Bash on Windows**
+
+```bash
+./.venv/Scripts/python -m pip install -r ui/requirements.txt
+```
+
+Restart Streamlit after installing the extra.
+
+### Check the configured API's health
+
+Click **Check API health** in Streamlit's sidebar. It sends an anonymous
+`GET /health` to the **active, applied API URL**, with a 15-second timeout and no
+redirect following. A green result requires HTTP 200 and JSON `status: healthy`;
+timeouts, connection failures and unexpected responses show explicit errors.
+Changing the API URL clears the previous health result.
+
+This checks API reachability only, **not** bearer authorization, Foundry
+permissions or model inference. A healthy API can still return HTTP 502 for
+extraction; see [502 troubleshooting](docs/local-testing.md#http-502-with-a-healthy-api).
+
+### Change the API URL without restarting Streamlit
+
+In the sidebar, open **API configuration**, enter **API URL**, then click
+**Apply API URL**. All four tabs use the new origin for subsequent requests;
+previous results are cleared so they cannot be confused with the new API's
+results. The change lasts for this browser session only: it does not edit your
+private environment file, process environment, or other browser sessions.
+`API_URL` remains the startup default.
+
+Use only a trusted API: it receives the server identity's bearer token and
+uploaded documents. URLs must be HTTPS origins with no path, query, fragment or
+embedded credentials; HTTP is allowed only for localhost/loopback testing.
+Invalid entries show an error without replacing the active URL; the last applied
+API stays active and the tabs retain their inputs. This setting
+does not switch tenant, API client ID or identity. To test a different identity
+configuration, restart with the appropriate private environment settings.
+Keep this development UI bound to loopback; it is not per-browser authentication.
 
 ## Included
 
@@ -71,8 +228,7 @@ flowchart TB
     end
 
     tester["Local Streamlit tester"] -->|"Entra ID token + uploads"| api
-    flows -->|"Entra ID connection<br/>JSON/base64 OCR request"| api
-    flows -->|"Separate Entra ID connection"| classifier
+    flows -->|"Entra ID connection<br/>Classification + JSON/base64 OCR"| api
 
     subgraph azure ["Azure API hosting and observability"]
         api["FastAPI on Azure Container Apps<br/>Standard or Express; managed identity"]
@@ -81,23 +237,24 @@ flowchart TB
     end
 
     subgraph foundry ["Microsoft Foundry parent account"]
-        classifier["Azure OpenAI deployment<br/>Email classification"]
         ocr["Mistral OCR deployment<br/>OCR text or structured JSON"]
         subgraph project ["Foundry project"]
             registry["Deployment registry"]
-            responses["Responses API<br/>Schema-based extraction"]
+            responses["Responses API<br/>Email classification + schema-based extraction"]
         end
     end
 
     api -.->|"Check membership before every model call"| registry
     api -->|"OCR provider endpoint"| ocr
-    api -->|"OCR text + JSON Schema"| responses
+    api -->|"Email or OCR text + JSON Schema"| responses
 ```
 
 API results return to the calling flow or tester; flows persist the extracted
-records in Dataverse. All API model calls require the project registry check.
-The separate classifier targets an approved deployment in the same parent account
-but does not inherit that check. Packaged flows remain **OFF and guarded** until
+records in Dataverse. All model calls go through the API and require the Foundry
+project registry check; flows and the tester never call model endpoints directly.
+Native Mistral OCR uses the parent Azure Foundry account's provider route, not
+an external Mistral endpoint; it is not a project Responses operation.
+Packaged flows remain **OFF and guarded** until
 the [Power Platform runbook](docs/power-platform-runbook.md) is completed.
 
 ### Authentication, not keys
@@ -109,14 +266,16 @@ the [Power Platform runbook](docs/power-platform-runbook.md) is completed.
 - Local Python uses Azure CLI sign-in. Local containers have an isolated Azure
   CLI sign-in volume. Azure-hosted API uses managed identity and Azure RBAC.
 - Every model operation checks the configured Foundry project's deployment
-  registry before sending document content. Text extraction uses its Responses
-  endpoint; Mistral OCR uses the same parent Foundry resource's provider endpoint.
+  registry before sending email/document content. Classification and text
+  extraction use its Responses endpoint; Mistral OCR uses the same parent
+  Foundry resource's provider endpoint.
 - Hosted request/dependency telemetry goes to workspace-based Application
   Insights using managed identity. Local authentication is disabled on new
   Application Insights resources; no telemetry credential belongs in an env file.
-- Power Automate uses separate signed-in **HTTP with Microsoft Entra ID**
-  connections for the custom API and classifier. Premium licensing, consent,
-  Dataverse roles and Azure inference RBAC are required.
+- Power Automate uses a signed-in **HTTP with Microsoft Entra ID** connection
+  to the custom API for classification and OCR. Only the API identity needs
+  Foundry inference RBAC; flow users need API access and Dataverse roles.
+  Premium licensing and consent are required.
 - No API-key fallback, client-secret credential, anonymous extraction option,
   storage key or committed environment-specific configuration.
 
@@ -139,8 +298,14 @@ blob-upload bridge is used, and extraction Responses set `store=false`.
 
 Projects are not exclusive model/quotas boundaries: their parent account hosts
 the deployments. Use a dedicated Foundry account when account-level isolation
-is required. The separate Power Automate classifier must also target an approved
-deployment in that Foundry account.
+is required. Classification uses the API's configured `MODEL_DEPLOYMENT_NAME`;
+clients cannot choose a model, endpoint, or system prompt.
+
+Existing installations must redeploy the API and rebuild the classifier action
+to POST `/tools/classify` with `{email_text}` using `qih_http_api`. Parse the
+`{success, data, error}` envelope instead of raw Responses output. Retire the
+old direct classifier connection; legacy classifier solution variables/references
+remain only for import compatibility and are unused.
 
 Existing private environment files need `AZURE_AI_PROJECT_NAME`,
 `AZURE_AI_PROJECT_ENDPOINT`, `AZURE_LOG_ANALYTICS_WORKSPACE_NAME`, and

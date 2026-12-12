@@ -3,7 +3,7 @@
 ## Foundry project and observability changes
 
 The API now requires a Foundry project, checks model membership before document
-inference, uses project-scoped Responses for extraction, and exports content-free
+inference, uses project-scoped Responses for classification and extraction, and exports content-free
 hosted request/dependency telemetry to Application Insights with managed
 identity. Deployment can create or reuse the project, workspace and monitoring
 resource; shared resources are not silently reconfigured.
@@ -15,6 +15,15 @@ privacy. They do **not** certify live project registry visibility, regional OCR
 support, Foundry/Azure Monitor RBAC propagation, or actual telemetry ingestion.
 The original delivery results below are historical, not acceptance of these
 new cloud integrations.
+
+Classification now enters through protected `/tools/classify` with `{email_text}`.
+Offline tests cover authentication before parsing, bounded/nonblank input,
+rejection of caller-selected models/endpoints, registry-before-inference ordering,
+the configured project Responses URL/token, `store=false`, strict classification
+output validation and fail-closed refusals. Flow tests verify the API connection,
+request body, envelope parsing and removal of direct classifier calls.
+Native Mistral OCR still uses the Azure Foundry parent account's provider route
+after project validation; project-only OCR routing is not claimed.
 
 ## Initial delivery checks
 

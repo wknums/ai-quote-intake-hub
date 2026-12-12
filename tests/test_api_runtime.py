@@ -28,7 +28,7 @@ SCHEMA = {
 }
 BUSINESS_PATHS = [
     "/process-claim/upload", "/process-claim/base64", "/process-claim/multi-upload",
-    "/base64", "/multi-upload", "/extract", "/ocr_json", "/tools/ocr_json", "/tools/ocr",
+    "/base64", "/multi-upload", "/extract", "/ocr_json", "/tools/ocr_json", "/tools/ocr", "/tools/classify",
 ]
 
 
@@ -82,6 +82,41 @@ def model_response(text):
         {"type": "reasoning"},
         {"type": "message", "content": [{"type": "output_text", "text": text}]},
     ]}
+
+
+CLASSIFICATION = {
+    "category": "QUOTE_REQUEST", "confidence": 0.9, "has_schedule": True,
+    "line_of_business": "motor", "summary": "Synthetic quote request", "reason": "Synthetic schedule",
+}
+
+
+@pytest.mark.parametrize("payload", [
+    {}, {"email_text": ""}, {"email_text": "   "}, {"email_text": 42},
+    {"email_text": "x" * 65537}, {"email_text": "synthetic", "model": "unapproved"},
+    {"email_text": "synthetic", "endpoint": "https://example.invalid"},
+])
+def test_classification_rejects_invalid_input_without_inference(runtime, signing_key, monkeypatch, payload):
+    async def unexpected(*_args):
+        pytest.fail("Invalid input must not invoke a model")
+    monkeypatch.setattr(services, "_post", unexpected)
+    result = runtime.post("/tools/classify", json=payload, headers=headers(signing_key))
+    assert result.status_code == 422
+    assert result.json()["success"] is False
+
+
+@pytest.mark.parametrize("response", [
+    model_response(json.dumps({**CLASSIFICATION, "confidence": 1.1})),
+    model_response(json.dumps({**CLASSIFICATION, "category": "UNEXPECTED"})),
+    model_response('{"category":"OTHER"}'),
+    {"status": "incomplete", "output": []},
+    {"status": "completed", "output": [{"type": "message", "content": [{"type": "refusal"}]}]},
+])
+def test_classification_invalid_model_output_fails(runtime, signing_key, monkeypatch, response):
+    async def post(_path, _payload):
+        return response
+    monkeypatch.setattr(services, "_post", post)
+    result = runtime.post("/tools/classify", json={"email_text": "synthetic"}, headers=headers(signing_key))
+    assert result.status_code == 502 and result.json()["data"] is None
 
 
 @pytest.mark.parametrize("path", BUSINESS_PATHS)
@@ -414,7 +449,8 @@ def test_both_model_paths_reject_successful_empty_objects(runtime, signing_key, 
     assert native.json()["success"] is extracted.json()["success"] is False
 
 
-def test_project_registry_governs_ocr_and_project_responses(runtime, signing_key, monkeypatch):
+@pytest.mark.parametrize("classify", [False, True])
+def test_project_registry_governs_ocr_and_project_responses(runtime, signing_key, monkeypatch, classify):
     scopes, requests = [], []
 
     class Credential:
@@ -443,13 +479,27 @@ def test_project_registry_governs_ocr_and_project_responses(runtime, signing_key
         assert request.headers["Authorization"] == "Bearer project-token"
         payload = json.loads(request.content)
         assert payload["model"] == "json-deployment" and payload["store"] is False
+        if any(message.get("type") != "message" for message in payload["input"]):
+            return httpx.Response(400, json={"error": {"message": "Input message type is required"}})
         assert payload["text"]["format"]["type"] == "json_object"
+        if classify:
+            assert json.loads(payload["input"][1]["content"])["email"] == "synthetic email"
+            return httpx.Response(200, json=model_response(json.dumps(CLASSIFICATION)))
+        extraction_input = json.loads(payload["input"][1]["content"])
+        assert extraction_input["schema"] == SCHEMA
+        assert extraction_input["documents"] == ["--- Document 1 ---\nsynthetic"]
         return httpx.Response(200, json=model_response('{"value":"synthetic"}'))
 
     real_client = httpx.AsyncClient
     monkeypatch.setattr(services.httpx, "AsyncClient", lambda **kwargs: real_client(
         transport=httpx.MockTransport(handler), **kwargs,
     ))
+    if classify:
+        result = runtime.post("/tools/classify", headers=headers(signing_key), json={"email_text": "synthetic email"})
+        assert result.status_code == 200 and result.json() == {"success": True, "data": CLASSIFICATION, "error": None}
+        assert [request.method for request in requests] == ["GET", "POST"]
+        assert scopes == [services.PROJECT_SCOPE]
+        return
     result = runtime.post("/extract", headers=headers(signing_key),
                           files={"files": ("synthetic.pdf", PDF, "application/pdf")},
                           data={"schema": json.dumps(SCHEMA)})
@@ -464,9 +514,12 @@ def test_project_registry_governs_ocr_and_project_responses(runtime, signing_key
     {"name": "ocr-deployment", "type": "ModelDeployment", "connectionName": "external-account"},
     None,
 ])
-def test_invalid_project_membership_never_sends_document(runtime, signing_key, monkeypatch, membership):
+@pytest.mark.parametrize("classify", [False, True])
+def test_invalid_project_membership_never_sends_document(runtime, signing_key, monkeypatch, membership, classify):
     from unittest.mock import MagicMock
 
+    if classify and isinstance(membership, dict) and membership.get("name") == "ocr-deployment":
+        membership = {**membership, "name": "json-deployment"}
     credential = MagicMock()
     credential.__enter__.return_value = credential
     credential.get_token.return_value = SimpleNamespace(token="synthetic")
@@ -481,7 +534,10 @@ def test_invalid_project_membership_never_sends_document(runtime, signing_key, m
     monkeypatch.setattr(services.httpx, "AsyncClient", lambda **kwargs: real_client(
         transport=httpx.MockTransport(handler), **kwargs,
     ))
-    result = runtime.post("/tools/ocr_json", headers=headers(signing_key), json=body())
+    result = runtime.post(
+        "/tools/classify" if classify else "/tools/ocr_json", headers=headers(signing_key),
+        json={"email_text": "synthetic email"} if classify else body(),
+    )
     assert result.status_code == 502
     assert len(requests) == 1 and requests[0].method == "GET"
     assert requests[0].content == b""

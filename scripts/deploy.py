@@ -220,16 +220,39 @@ class Azure:
                 body_path.unlink(missing_ok=True)
 
     def _run(self, args: list[str]):
-        result = subprocess.run(
-            [*self.command, *args, *(["--subscription", self.subscription] if self.subscription else []),
-             "--only-show-errors", "--output", "json"],
-            cwd=ROOT, capture_output=True, text=True, check=False,
-            env=os.environ | self.installer_environment if self.installer_environment else None,
+        operation = args[:next((i for i, arg in enumerate(args) if arg.startswith("-")), len(args))]
+        read_only = bool(operation) and (
+            operation[-1] in {"list", "show"}
+            or (operation == ["rest"] and "--method" in args
+                and args[args.index("--method") + 1].lower() == "get")
         )
-        if result.returncode:
+        # Entra directory commands are tenant-scoped and reject --subscription.
+        subscription = ["--subscription", self.subscription] if self.subscription and args[:1] != ["ad"] else []
+        for attempt in range(4):
+            result = subprocess.run(
+                [*self.command, *args, *subscription, "--only-show-errors", "--output", "json"],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+                env=os.environ | self.installer_environment if self.installer_environment else None,
+            )
+            if not result.returncode:
+                break
             # Azure may put identifiers in errors. Keep diagnostics local, out of source.
             print(result.stderr, file=sys.stderr)
-            raise DeploymentError("Azure command failed: " + " ".join(args[:3]))
+            transient_read = read_only and re.search(
+                r"\b(?:Service\s*Unavailable|Bad\s*Gateway|Gateway\s*Timeout|Too\s*Many\s*Requests)\b"
+                r"|\b(?:status(?:\s+code)?|HTTP)\s*[:=]?\s*(?:429|502|503|504)\b",
+                result.stderr, re.IGNORECASE,
+            )
+            if not transient_read:
+                raise DeploymentError("Azure command failed: " + " ".join(args[:3]))
+            if attempt == 3:
+                raise DeploymentError(
+                    "Azure read failed after 4 attempts: " + " ".join(operation)
+                    + ". The Azure service is still unavailable or throttled; retry later."
+                )
+            delay = 5 * 2 ** attempt
+            print(f"Transient Azure read failure; retrying in {delay}s ({attempt + 1}/3 retries).", file=sys.stderr)
+            time.sleep(delay)
         try:
             return json.loads(result.stdout) if result.stdout.strip() else None
         except json.JSONDecodeError as exc:

@@ -76,8 +76,10 @@ sending binary multipart through this connector. The delivered flows remain
 OFF and guarded until tenant connections, business gates and import validation
 have completed.
 
-The classifier action uses signed-in-user InvokeHttp, a strict category/range
-schema and filtered Responses message/text parsing. Structured OCR uses the
+The classifier action uses signed-in-user InvokeHttp to the protected API's
+`/tools/classify` with `{email_text}`, a strict category/range schema and the
+`success,data,error` envelope. The API performs project-governed Foundry Responses
+inference; no flow calls a model endpoint directly. Structured OCR uses the
 implemented `/tools/ocr_json` adapter, preserving the original data envelope.
 Exact contracts are in `power-platform/blueprints/http-actions.json`.
 The motor-fleet schema is aligned with the API's deterministic completeness

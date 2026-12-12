@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -112,6 +112,17 @@ class StrictRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+class ClassifyRequest(StrictRequest):
+    email_text: str = Field(min_length=1, max_length=65536)
+
+    @field_validator("email_text")
+    @classmethod
+    def require_email_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Email text must not be blank")
+        return value
+
+
 class DocumentRequest(StrictRequest):
     document_base64: str = Field(min_length=1, max_length=MAX_BASE64_SIZE)
     filename: str = Field(default="document.pdf", min_length=1, max_length=255)
@@ -205,6 +216,11 @@ async def tool_ocr_json(request: OcrJsonRequest):
     target = validate_schema(request.target_schema)
     document = decode_document(request.document_base64, request.filename)
     return await structured_ocr(document, target)
+
+
+@app.post("/tools/classify")
+async def tool_classify(request: ClassifyRequest):
+    return success(await services.classify_email(request.email_text))
 
 
 @app.post("/tools/ocr")

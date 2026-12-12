@@ -145,6 +145,90 @@ def test_rest_json_uses_ephemeral_file_to_preserve_windows_quoting():
     assert not files[0].exists()
 
 
+@pytest.fixture
+def offline_azure(monkeypatch):
+    monkeypatch.setattr(deploy.shutil, "which", lambda _name: "az.exe")
+    return deploy.Azure({})
+
+
+@pytest.mark.parametrize(("args", "subscription_scoped"), [
+    (("ad", "signed-in-user", "show", "--query", "id"), False),
+    (("resource", "show", "--ids", "/synthetic/resource"), True),
+])
+def test_azure_scopes_arm_but_not_entra_commands(offline_azure, args, subscription_scoped):
+    offline_azure.subscription = "11111111-1111-4111-8111-111111111111"
+
+    def cli(command, **_kwargs):
+        if command[1] == "ad" and "--subscription" in command:
+            return subprocess.CompletedProcess(command, 2, stdout="", stderr="unrecognized arguments: --subscription")
+        assert ("--subscription" in command) is subscription_scoped
+        if subscription_scoped:
+            assert command[command.index("--subscription") + 1] == offline_azure.subscription
+        return subprocess.CompletedProcess(command, 0, stdout='"synthetic-result"', stderr="")
+
+    with patch.object(deploy.subprocess, "run", side_effect=cli):
+        assert offline_azure.run(*args) == "synthetic-result"
+
+
+@pytest.mark.parametrize(("args", "error"), [
+    (
+        ("containerapp", "list", "--resource-group", "rg-synthetic"),
+        "HTTPError: Service Unavailable(<!DOCTYPE html>)\n"
+        "json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes",
+    ),
+    (("containerapp", "env", "list"), "ERROR: (ServiceUnavailable) Please retry later"),
+    (("rest", "--method", "get", "--url", "https://example.test"), "ERROR: Status Code: 429"),
+    (("group", "show", "--name", "rg-synthetic"), "ERROR: HTTP 504"),
+])
+def test_azure_read_retries_transient_errors_then_returns_real_result(offline_azure, args, error, capsys):
+    failed = subprocess.CompletedProcess([], 1, stdout="", stderr=error)
+    succeeded = subprocess.CompletedProcess([], 0, stdout='[{"name": "synthetic-app"}]', stderr="")
+    with patch.object(deploy.subprocess, "run", side_effect=[failed, failed, succeeded]) as run, \
+            patch.object(deploy.time, "sleep") as sleep:
+        assert offline_azure.run(*args) == [{"name": "synthetic-app"}]
+    assert run.call_count == 3
+    assert [call.args[0] for call in sleep.call_args_list] == [5, 10]
+    assert "retrying" in capsys.readouterr().err.lower()
+
+
+def test_azure_read_exhaustion_fails_instead_of_returning_an_empty_list(offline_azure, capsys):
+    failed = subprocess.CompletedProcess([], 1, stdout="", stderr="ERROR: Service Unavailable")
+    with patch.object(deploy.subprocess, "run", return_value=failed) as run, \
+            patch.object(deploy.time, "sleep") as sleep:
+        with pytest.raises(deploy.DeploymentError, match="after 4 attempts"):
+            offline_azure.run("containerapp", "list", "--resource-group", "rg-synthetic")
+    assert run.call_count == 4
+    assert [call.args[0] for call in sleep.call_args_list] == [5, 10, 20]
+    assert "Service Unavailable" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("args", "error"), [
+    (("containerapp", "list"), "ERROR: (AuthorizationFailed) Access denied: HTTP 403"),
+    (("containerapp", "list"), "json.decoder.JSONDecodeError: Expecting property name"),
+    (("containerapp", "update", "--name", "synthetic-app"), "ERROR: Service Unavailable"),
+    (("rest", "--method", "put", "--url", "https://example.test"), "ERROR: HTTP 503"),
+])
+def test_azure_does_not_retry_permanent_errors_or_writes(offline_azure, args, error, capsys):
+    failed = subprocess.CompletedProcess([], 1, stdout="", stderr=error)
+    with patch.object(deploy.subprocess, "run", return_value=failed) as run, \
+            patch.object(deploy.time, "sleep") as sleep:
+        with pytest.raises(deploy.DeploymentError, match="Azure command failed"):
+            offline_azure.run(*args)
+    assert run.call_count == 1
+    sleep.assert_not_called()
+    assert error in capsys.readouterr().err
+
+
+def test_azure_invalid_success_output_is_not_retried_or_accepted(offline_azure):
+    result = subprocess.CompletedProcess([], 0, stdout="<html>Service Unavailable</html>", stderr="")
+    with patch.object(deploy.subprocess, "run", return_value=result) as run, \
+            patch.object(deploy.time, "sleep") as sleep:
+        with pytest.raises(deploy.DeploymentError, match="unexpected output"):
+            offline_azure.run("containerapp", "list")
+    assert run.call_count == 1
+    sleep.assert_not_called()
+
+
 @pytest.mark.parametrize("existing", [False, True])
 def test_role_lookup_keeps_resource_scope_and_reuses_existing_assignments(existing):
     az = Mock()

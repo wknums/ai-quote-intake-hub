@@ -74,14 +74,18 @@ reproduction/sensitive-value tests against an external original archive.
 - `NOTICE.md` / `LICENSE.upstream.txt`: upstream attribution and license.
 
 Five logical connection references remain: three renamed source references plus
-two `shared_webcontents` references for the classifier and custom API. They carry
+two `shared_webcontents` references. Only `qih_http_api` is used; the old
+`qih_http_classifier` reference and classifier endpoint/deployment variables
+remain unused for import compatibility. They carry
 no connection-instance IDs or sign-ins. Environment-specific endpoints,
 deployment, and mailbox defaults are blank. Credential-related variables are
 deleted, not merely emptied.
 
 Classification and structured OCR use `shared_webcontents` / `InvokeHttp` with
-separate signed-in-user references. The flow sends JSON/base64 to the implemented
-`/tools/ocr_json` adapter, not binary multipart. Filtered Responses output and
-the extraction envelope are parsed explicitly. OCR text has a separate optional
+the same signed-in-user API reference. Classification sends `{email_text}` to
+`/tools/classify`; the backend controls the Foundry model and validates its output.
+The flow sends JSON/base64 to the implemented
+`/tools/ocr_json` adapter, not binary multipart. Both actions parse the
+`success,data,error` envelope. OCR text has a separate optional
 action blueprint. Connections, import, business guards and tenant behavior still
 need the runbook's acceptance checks before activation.

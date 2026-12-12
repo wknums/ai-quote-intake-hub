@@ -227,7 +227,14 @@ class PowerPlatformSourceTests(unittest.TestCase):
         actions = intake["properties"]["definition"]["actions"]
         classifier = actions["HTTP_Classify"]
         self.assertEqual(classifier["inputs"]["host"]["operationId"], "InvokeHttp")
-        self.assertEqual(classifier["inputs"]["host"]["connectionName"], "shared_webcontents_classifier")
+        self.assertEqual(classifier["inputs"]["host"]["connectionName"], "shared_webcontents_api")
+        self.assertEqual(classifier["inputs"]["parameters"]["url"], "/tools/classify")
+        self.assertEqual(actions["Compose_classifier_request"]["inputs"], {
+            "email_text": "@outputs('Compose_user_prompt')",
+        })
+        self.assertEqual(actions["Parse_classification"]["inputs"]["content"], "@json(body('HTTP_Classify'))?['data']")
+        self.assertEqual(actions["Parse_classification"]["runAfter"], {"HTTP_Classify": ["Succeeded"]})
+        self.assertNotIn("shared_webcontents_classifier", intake["properties"]["connectionReferences"])
         self.assertTrue(classifier["inputs"]["parameters"]["body"].startswith("@string("))
         ocr = dict(PACKER.walk_actions(actions))["HTTP_OCR"]
         self.assertEqual(ocr["type"], "ParseJson")
@@ -242,6 +249,8 @@ class PowerPlatformSourceTests(unittest.TestCase):
         self.assertEqual(compose["runAfter"], {"Compose_target_schema": ["Succeeded"]})
         self.assertEqual(compose["inputs"]["document_base64"], "@first(body('Filter_schedule_attachments'))?['body']")
         blueprint = json.loads((PACKAGE / "blueprints/http-actions.json").read_bytes())
+        self.assertEqual(blueprint["classifier"]["classification_schema"],
+                         json.loads((ROOT / "schemas/email-classification.json").read_bytes()))
         structured = blueprint["structured_ocr"]
         self.assertTrue(structured["automated_rewrite_supported"])
         wrapper = structured["required_backend_extension"]

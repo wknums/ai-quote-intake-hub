@@ -120,20 +120,12 @@ def wire_http_actions(flow: dict) -> None:
     compose = actions["Compose_classifier_request"]
     compose["inputs"] = blueprint["classifier"]["request_compose"]["inputs"]
     actions["Parse_classification"]["inputs"]["schema"] = blueprint["classifier"]["classification_schema"]
-    actions["Filter_classifier_messages"] = {
-        "type": "Query", "inputs": {
-            "from": "@json(body('HTTP_Classify'))?['output']",
-            "where": "@equals(item()?['type'],'message')",
-        }, "runAfter": {"HTTP_Classify": ["Succeeded"]},
-    }
-    actions["Filter_classifier_text"] = {
-        "type": "Query", "inputs": {
-            "from": "@first(body('Filter_classifier_messages'))?['content']",
-            "where": "@equals(item()?['type'],'output_text')",
-        }, "runAfter": {"Filter_classifier_messages": ["Succeeded"]},
-    }
-    actions["Parse_classification"]["inputs"]["content"] = "@json(first(body('Filter_classifier_text'))?['text'])"
-    actions["Parse_classification"]["runAfter"] = {"Filter_classifier_text": ["Succeeded"]}
+    actions["HTTP_Classify"]["inputs"] = blueprint["classifier"]["invoke_action"]["inputs"]
+    actions.pop("Filter_classifier_messages", None)
+    actions.pop("Filter_classifier_text", None)
+    actions["Parse_classification"]["inputs"]["content"] = blueprint["classifier"]["parse_classification_output"]
+    actions["Parse_classification"]["runAfter"] = {"HTTP_Classify": ["Succeeded"]}
+    flow["properties"]["connectionReferences"].pop("shared_webcontents_classifier", None)
     flow["properties"]["connectionReferences"]["shared_webcontents_api"] = {
         "runtimeSource": "embedded",
         "connection": {"connectionReferenceLogicalName": "qih_http_api"},
@@ -319,7 +311,7 @@ def sanitize(archive: Path, destination: Path) -> dict[str, bytes]:
                         if key.lower() == "authentication" and isinstance(inputs[key], dict):
                             del inputs[key]
             actions = definition["actions"]
-            # Intake classifier: text-only InvokeHttp prototype, still blocked by guard.
+            # wire_http_actions supplies the protected API contract below.
             if "HTTP_Classify" in actions:
                 old_flow = json.loads(payload)["properties"]["definition"]
                 original_action = old_flow["actions"]["HTTP_Classify"]
@@ -331,29 +323,7 @@ def sanitize(archive: Path, destination: Path) -> dict[str, bytes]:
                 }
                 actions["HTTP_Classify"] = {
                     "type": "OpenApiConnection",
-                    "inputs": {
-                        "host": {
-                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
-                            "connectionName": "shared_webcontents_classifier",
-                            "operationId": "InvokeHttp",
-                        },
-                        "parameters": {
-                            "method": "POST",
-                            "url": "@parameters('Classifier Endpoint (qih_ClassifierEndpoint)')",
-                            "headers": {"Content-Type": "application/json"},
-                            "body": "@string(outputs('Compose_classifier_request'))",
-                        },
-                        "authentication": "@parameters('$authentication')",
-                    },
                     "runAfter": {request_name: ["Succeeded"]},
-                }
-                actions["Parse_classification"]["inputs"]["content"] = (
-                    "@json(last(json(body('HTTP_Classify'))?['output'])?['content']?[0]?['text'])"
-                )
-                props["connectionReferences"]["shared_webcontents_classifier"] = {
-                    "runtimeSource": "embedded",
-                    "connection": {"connectionReferenceLogicalName": "qih_http_classifier"},
-                    "api": {"name": "shared_webcontents"},
                 }
                 # Give the placeholder its original ordering; all references stay coherent.
                 original_ocr = dict(walk_actions(old_flow["actions"]))["HTTP_OCR"]

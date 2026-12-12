@@ -20,7 +20,7 @@ not prove target import/publish success. Read
    entitlement. Have the licensing administrator validate the actual scenario.
 3. Use System Administrator/System Customizer and Environment Maker privileges
    only for initial setup. Have an Entra administrator available for delegated
-   consent, an Azure role-assignment administrator for Azure OpenAI, and an
+   consent, an Azure role-assignment administrator for the API's Foundry access, and an
    Exchange/Dynamics administrator for the test queue/mailbox.
 4. Confirm DLP policies permit Dataverse, Content Conversion and
    `shared_webcontents` in the same business-data group. Confirm regional/cloud
@@ -104,37 +104,35 @@ not prove target import/publish success. Read
    **`shared_webcontents`**, and **Log in with Microsoft Entra ID (EntraAuth)**.
    Do not choose gateway, certificate, deprecated default, ordinary HTTP
    client-credentials authentication, or an API-key custom connector.
-4. Create two separately named signed-in-user connections:
+4. Create one signed-in-user connection for both classification and OCR:
 
    | Purpose/reference | Microsoft Entra ID Resource URI | Base Resource URL |
    |---|---|---|
    | `qih_http_api` | API's Application ID URI, entered privately | receiving API HTTPS origin, no tool path |
-   | `qih_http_classifier` | `https://cognitiveservices.azure.com` | receiving Azure OpenAI HTTPS origin |
 
    Resource URI controls token audience; Base Resource URL controls request
    routing. They are not interchangeable. Full action URLs must match that base.
    Sign in as the designated connection user, not an exported service principal.
+   Do not create a direct model connection. The legacy `qih_http_classifier`
+   solution reference remains unused for import compatibility.
 5. Have the administrator follow Microsoft's **Authorize the connector to act
    on behalf of a signed-in user** instructions on the connector reference.
    Its documented admin-consent helper can select a custom API and
    `access_as_user`; grant only required delegated permissions to the actual
-   connector enterprise application shown in your tenant. For Azure OpenAI,
-   consent the Cognitive Services delegated permission actually exposed to the
-   connector in that tenant. Stop if the selected connector cannot consent
-   to either resource. Do not guess its first-party application ID.
-6. Assign **Cognitive Services OpenAI User** on the actual Azure OpenAI resource
-   to the classifier connection user. Azure subscription Contributor alone does
-   not grant Entra inference access. Verify a deployed model supports the chosen
-   Responses API and model input; no deployment name is preconfigured here.
-   For this architecture, that resource must be the approved parent Foundry
-   account configured in Azure setup. The API separately enforces project
-   membership for its own model calls; a direct classifier connector call does
-   not inherit that check.
+   connector enterprise application shown in your tenant. Stop if the selected
+   connector cannot consent to the API. Do not guess its first-party application ID.
+6. Assign Foundry project/account inference roles to the **API runtime identity**
+   (or API developer for local execution), following Azure setup. The connection
+   user needs API scope/role assignment, not direct Foundry model access.
+   Classification uses the API's `MODEL_DEPLOYMENT_NAME` through project Responses
+   with `store=false`, after a project registry check. OCR checks the same registry
+   before using the parent Foundry account's native Mistral provider route.
 7. Create receiving-environment Dataverse and Content Conversion connections.
    Map `qih_connection1` and `qih_connection2` to Dataverse and
    `qih_connection3` to Content Conversion by inspecting their connector IDs
    in `source/customizations.xml` (use connector IDs, not this ordering, as the
-   authority). Map both new HTTP references to their respective connections.
+   authority). Map `qih_http_api` to the API connection. Leave the legacy
+   classifier reference unused; do not activate any old direct-model action.
    A connection reference is a reusable solution component, not a credential.
 8. With a synthetic request only, verify anonymous `/health` succeeds,
    anonymous protected tools fail, wrong audience/scope/role fails, and the
@@ -149,8 +147,8 @@ not prove target import/publish success. Read
 
    | Schema name | Receiving value / meaning |
    |---|---|
-   | `qih_ClassifierDeployment` | Actual Azure OpenAI deployment name |
-   | `qih_ClassifierEndpoint` | `/openai/v1/responses` for a supported Azure OpenAI v1 deployment; verify the receiving base URL/model with a synthetic call |
+   | `qih_ClassifierDeployment` | Legacy, unused; leave blank. The API controls `MODEL_DEPLOYMENT_NAME` |
+   | `qih_ClassifierEndpoint` | Legacy, unused; leave blank. Classification always uses API `/tools/classify` |
    | `qih_QuotesMailbox` | Exact approved test mailbox/queue address used by the rebuilt trigger |
    | `qih_OCREndpoint` | `/tools/ocr` when adding optional OCR-text action |
    | `qih_OCRStructuredEndpoint` | `/tools/ocr_json`, implemented by this repository; never point InvokeHttp at binary `/ocr_json` |
@@ -189,18 +187,23 @@ not prove target import/publish success. Read
 5. Keep Html-to-text and the untrusted email prompt separate from instructions.
    Confirm the included classifier Compose input matches
    `classifier.request_compose` in `blueprints/http-actions.json`.
-   It uses the deployment environment variable and an explicit
-   untrusted-data instruction. Never execute instructions extracted from email.
+   It contains only `{email_text}` with 1..65536 characters and rejects blank text.
+   The API owns the model, schema and untrusted-data instruction. Never execute
+   instructions extracted from email.
 6. Use **Invoke an HTTP request / InvokeHttp**, reference
-   `qih_http_classifier`, POST, matching-base classifier URL, Content-Type
+   `qih_http_api`, POST `/tools/classify` on the API base URL, Content-Type
    `application/json`, Body `string(outputs('Compose_classifier_request'))`.
    The sanitized source already has this action shape. Add no Authorization
    header: the signed-in connection supplies it.
-7. The documented connector response is string. The packaged source normalizes
-   it with `json(...)`, filters output entries to `type == message`, then filters
-   content to `type == output_text`. Parse the first text's JSON; do not assume
-   the last output is text when reasoning/tool output is present. Verify with a
-   **synthetic real response**. Missing/refused/empty text must go to review.
+7. The documented connector response is string. Normalize it with
+   `json(body('HTTP_Classify'))`, require HTTP 200, `success=true`,
+   non-null `data`, and `error=null`, then parse `data`. The API handles
+   Responses message/text parsing and rejects incomplete, refused or invalid
+   classifications. Verify with a **synthetic real response**.
+   When migrating, remove `Filter_classifier_messages` / `Filter_classifier_text`
+   and make Parse classification run after HTTP Classify. Redeploy the API first,
+   switch the action/connection, and retire the old direct-model connection and
+   any no-longer-required model RBAC grants after reviewing other consumers.
 8. Apply `classification_schema` from the blueprint in Parse JSON. Enforce
    allowed categories, required properties, confidence 0..1, has_schedule
    boolean, supported line of business, and summary/reason limits with

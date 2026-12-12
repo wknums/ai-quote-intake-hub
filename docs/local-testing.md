@@ -74,9 +74,116 @@ blocks linked above, then run:
 ```
 
 For a local API set `API_URL=http://localhost:8000` in the chosen file **before
-loading it**. To test the hosted API, use its HTTPS URL instead and do not start
-a local API.
+loading it**.
 Open **http://127.0.0.1:8501**.
+
+### Run only Streamlit against the deployed Azure API
+
+Follow the README's [local Streamlit against Azure steps and shell commands](../README.md#test-local-streamlit-against-the-azure-api).
+They sign in to the configured tenant, set `AZURE_HOSTED=false` for the local
+UI, select the deployed HTTPS `API_URL`, check anonymous health, and start only
+Streamlit on loopback. Do not start Uvicorn or a local API container for this
+mode. The UI user's API app-role/delegated consent is required; the hosted API's
+managed identity, not the UI user, performs Foundry inference.
+
+While Streamlit is running, use **API configuration > API URL > Apply API URL**
+in its sidebar to switch the origin without restarting. Only that browser
+session changes, all four tabs use the new URL, and previous results are
+cleared. The setting does not edit an environment file or change tenant,
+API client ID or credential selection. For a different identity configuration,
+restart with the appropriate environment settings.
+
+Only configure a trusted API, since it receives the server identity's bearer
+token and uploads. The URL must be an HTTPS origin without paths, query strings,
+fragments or credentials; loopback HTTP remains available for local APIs.
+Invalid entries show an error and do not replace the active URL; the last applied
+API remains active while you correct the field, without discarding other inputs.
+
+Use **Check API health** in the sidebar to send an anonymous `GET /health` to
+the active API. The check has a 15-second timeout, does not acquire a token or
+follow redirects, and requires HTTP 200 with JSON `status: healthy`.
+Connection, timeout, HTTP and response-format failures are shown explicitly.
+The result is cleared when you apply another API URL. A passing health check
+does not validate API authorization or the Foundry dependencies.
+
+Both schema-based tabs allow selecting a neutral schema, uploading a UTF-8 JSON
+Schema, and editing its text. A new upload replaces the editor contents; removing
+the upload restores the selected neutral schema. Manual edits remain intact
+across unrelated UI actions. Press **Ctrl+Enter** after editing the schema to
+apply the text before starting processing.
+Rejected uploads disable only that tab's processing action, leaving other tabs
+usable; removing the invalid upload restores the selected neutral schema.
+
+All tabs show **Input document** on the left and **Output** on the right, with
+independently scrollable panels. PDF previews use Streamlit's local PDF viewer
+(`streamlit[pdf]` in the UI requirements), not an external document-viewing
+service. Image previews are local too. For multi-upload workflows, the preview
+selector displays one document at a time; processing still includes every
+uploaded document. The output is the last completed request: rerun after
+changing a document or schema.
+
+**Structured OCR** sends its single document to `/extract`, which first obtains
+OCR text and then passes that text and the schema to the configured Foundry
+JSON-extraction model through project Responses. Claims Processing and
+Document Extraction use the same two-stage extraction logic. This is an
+instructed model call, not a separately registered agent resource. Native
+`/ocr_json` and `/tools/ocr_json` remain single-call Mistral annotation endpoints;
+the Structured OCR UI does not use them.
+
+### HTTP 502 with a healthy API
+
+A successful anonymous health check does not exercise OCR or Responses. Retry
+**OCR Text** with a synthetic document, then compare it with **Claims Processing**,
+**Document Extraction**, and **Structured OCR**. If OCR Text succeeds but the
+two-stage workflows fail, investigate the text-model/Responses stage rather
+than assuming ingress or OCR failed. Known, fixed API failure messages are displayed with guidance;
+unknown upstream bodies remain hidden.
+
+An older API image sent Responses input messages without their explicit
+`type: message` discriminator. Foundry can reject those requests with HTTP 400,
+which the API correctly surfaces as HTTP 502. The corrected API includes the
+message type for both system and user input. Rebuild and intentionally update
+the deployed API using [deployment step 5](azure-runbook.md#5-review-then-deploy-explicitly)
+and `--update-existing-app` (also `--express` for an existing Express app).
+Restarting only Streamlit does not change code already running in Azure.
+
+Project deployment-membership checks, tenant/app-role validation and
+`store=false` remain required; do not bypass them to make a smoke test pass.
+
+### HTTP 403 from the hosted API
+
+Streamlit shows the API's fixed, known authorization reason and guidance without
+displaying arbitrary upstream response bodies. The checks happen before the
+document is processed; an API authorization failure is not a request to add
+Foundry permissions to the local UI user.
+
+- **`QuoteIntake.Invoke app role required`**: the token does not carry the
+  API's invocation role. An Entra administrator must open **Enterprise
+  applications**, select the API application matching `API_ENTRA_CLIENT_ID`,
+  then **Users and groups > Add user/group**, select the local Azure CLI user,
+  choose **QuoteIntake.Invoke**, and assign it. This is an Entra application
+  role, not an Azure subscription/resource IAM role. The identity that needs
+  it is the user signed in to Azure CLI, not the browser user or the API's
+  managed identity. Scripted administrators can instead use
+  [Entra setup's explicit user/group assignment](azure-runbook.md#option-a-automate-the-app-registration)
+  with that user's **directory object ID**.
+- **`Delegated access_as_user scope required`** or
+  **`App-only token identity required`**: have the administrator verify the
+  exposed `access_as_user` scope, Azure CLI preauthorization/consent and v2
+  token settings from [Entra setup](azure-runbook.md#2-register-the-api-in-microsoft-entra).
+  Local human users need delegated tokens; do not work around the error by
+  weakening API validation or introducing credentials.
+- **HTTP 403 without a recognized API reason**: the cause is not yet established.
+  Check Container Apps ingress/access restrictions and whether the request
+  reached this API before changing role assignments.
+
+After an assignment, allow for Entra propagation and refresh Azure CLI sign-in
+in the intended tenant. A token issued before the role was assigned can retain
+the old claims until refreshed. If necessary, sign out the affected CLI account
+and sign back in. Restart local Streamlit with `AZURE_HOSTED=false` and retry
+only a small synthetic document. Keep `API_URL` and `API_ENTRA_CLIENT_ID` aligned
+with the same deployed API. Subscription Contributor and extra Foundry roles
+do not fix a missing `QuoteIntake.Invoke` claim.
 
 ## Option B: Podman or Docker Desktop (Linux containers)
 
@@ -233,6 +340,7 @@ an independently secured access layer and deliberate identity design.
 |---|---|---|
 | `/health` | GET, anonymous | `status: healthy` |
 | `/tools/ocr` | JSON `document_base64`, `filename` | `status`, `text`, `character_count`, `pages_processed`, `error` |
+| `/tools/classify` | JSON `email_text` (nonblank, 1..65536 characters) | `success`, `data`, `error`; `data` conforms to `schemas/email-classification.json` |
 | `/tools/ocr_json` | JSON `document_base64`, `filename`, object `schema` | `success`, `data`, `error` |
 | `/ocr_json` | Multipart `file` and `schema` or `schema_file` | same envelope |
 | `/extract` | Multipart `files` and JSON-string `schema` | same envelope |

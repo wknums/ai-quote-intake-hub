@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["category", "confidence", "has_schedule", "line_of_business", "summary", "reason"],
+  "properties": {
+    "category": {"type": "string", "enum": ["QUOTE_REQUEST", "CLAIM", "POLICY_CHANGE", "GENERAL_ENQUIRY", "OTHER"]},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "has_schedule": {"type": "boolean"},
+    "line_of_business": {"type": ["string", "null"]},
+    "summary": {"type": "string", "maxLength": 200},
+    "reason": {"type": "string", "maxLength": 200}
+  }
+}
