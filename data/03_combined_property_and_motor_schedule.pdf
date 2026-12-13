@@ -1,0 +1,866 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R] /Count 6 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 5133 >>
+stream
+0.07 0.16 0.26 rg
+0.00 774.89 595.28 67.00 re f
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 36.00 819.89 Tm (EXAMPLE SHIELD | FICTIONAL INSURANCE SCHEDULE) Tj ET
+1 1 1 rg BT /F2 16 Tf 1 0 0 1 36.00 794.89 Tm (COMBINED PROPERTY AND MOTOR SCHEDULE) Tj ET
+1 0.94 0.8 rg
+0.00 754.89 595.28 20.00 re f
+0.4 0.23 0.04 rg BT /F2 7.5 Tf 1 0 0 1 36.00 760.89 Tm (SYNTHETIC DEMONSTRATION DATA - NOT A POLICY - NO INSURANCE COVER) Tj ET
+0.0 0.38 0.43 rg BT /F2 11 Tf 1 0 0 1 36.00 731.89 Tm (01 | Current schedule - revision 02) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 707.89 Tm (Insurer / broker) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 707.89 Tm (Example Shield Assurance \(fictional insurer\) / Example Risk Partners \(fictional broker\)) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 689.89 Tm (Named insured) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 689.89 Tm (Demo Cedarhaven Hospitality and Services \(Pty\) Ltd - fictional) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 671.89 Tm (Policy / broker ref.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 671.89 Tm (DEMO-COM-2027-003 / DEMO-BRK-COM-003) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 653.89 Tm (Period / inception) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 653.89 Tm (2027-04-01 00:01 to 2028-03-31 24:00; requested inception 2027-04-01) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 635.89 Tm (Current effective date) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 635.89 Tm (2027-07-01; reissued 2027-06-20; this revision supersedes revision 01) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 617.89 Tm (Currency / contact) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 617.89 Tm (ZAR; accounts.team@example.invalid \(fictional role contact\)) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 575.41 376.76 23.48 re B
+1 1 1 rg BT /F2 8.5 Tf 1 0 0 1 42.00 584.39 Tm (Current declared values) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+412.76 575.41 146.52 23.48 re B
+1 1 1 rg BT /F2 8.5 Tf 1 0 0 1 418.76 584.39 Tm (ZAR) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 551.94 376.76 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 560.91 Tm (Buildings, two locations) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+412.76 551.94 146.52 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 499.08 560.91 Tm (21,200,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 528.46 376.76 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 537.44 Tm (Contents / plant) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+412.76 528.46 146.52 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 503.78 537.44 Tm (3,550,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 504.99 376.76 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 513.96 Tm (Stock) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+412.76 504.99 146.52 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 510.88 513.96 Tm (600,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 481.51 376.76 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 490.49 Tm (TOTAL PHYSICAL PROPERTY) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+412.76 481.51 146.52 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 499.08 490.49 Tm (25,350,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 458.04 376.76 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 467.01 Tm (Motor fleet, six vehicles) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+412.76 458.04 146.52 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 503.78 467.01 Tm (2,495,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 434.56 376.76 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 443.54 Tm (TOTAL PHYSICAL ASSETS INCLUDING VEHICLES) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+412.76 434.56 146.52 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 499.08 443.54 Tm (27,845,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 411.09 376.76 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 420.06 Tm (Business income / gross profit) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+412.76 411.09 146.52 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 503.78 420.06 Tm (3,600,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 387.61 376.76 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 396.59 Tm (TOTAL DECLARED ASSETS AND BUSINESS INCOME) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+412.76 387.61 146.52 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 499.08 396.59 Tm (31,445,000.00) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 370.61 Tm (These are the current values after endorsement DEMO-C02. Prior values in the endorsement explanation are superseded,) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 357.56 Tm (not additional insured items. Liability and extension sub-limits are not included in the declared-value totals.) Tj ET
+0.77 0.82 0.85 rg
+36.00 38.50 523.28 0.50 re f
+0.39 0.43 0.48 rg BT /F2 7.5 Tf 1 0 0 1 36.00 27.00 Tm (DEMO-COM-2027-003) Tj ET
+0.39 0.43 0.48 rg BT /F1 7 Tf 1 0 0 1 398.19 27.00 Tm (Page 1 of 6 | All entities and identifiers are invented.) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 5932 >>
+stream
+0.07 0.16 0.26 rg
+0.00 774.89 595.28 67.00 re f
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 36.00 819.89 Tm (EXAMPLE SHIELD | FICTIONAL INSURANCE SCHEDULE) Tj ET
+1 1 1 rg BT /F2 16 Tf 1 0 0 1 36.00 794.89 Tm (COMBINED PROPERTY AND MOTOR SCHEDULE) Tj ET
+1 0.94 0.8 rg
+0.00 754.89 595.28 20.00 re f
+0.4 0.23 0.04 rg BT /F2 7.5 Tf 1 0 0 1 36.00 760.89 Tm (SYNTHETIC DEMONSTRATION DATA - NOT A POLICY - NO INSURANCE COVER) Tj ET
+0.0 0.38 0.43 rg BT /F2 11 Tf 1 0 0 1 36.00 731.89 Tm (02 | Property risks and business interruption) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 707.89 Tm (C-P01 risk address) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 707.89 Tm (5 Example Garden Drive, Demonstration Leisure Estate, Sampleford, Test Province, 0000) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 689.89 Tm (C-P01 description) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 689.89 Tm (Owner-operated guest lodge, 38 rooms, restaurant and reception; masonry / tiled roof, built) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 677.89 Tm (2011; two stories; 2,100 m2; 90% declared average occupancy) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 659.89 Tm (C-P02 risk address) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 659.89 Tm (41 Demo Service Avenue, Example Business Park, Testhaven, Test Province, 0000) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 641.89 Tm (C-P02 description) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 641.89 Tm (Catering preparation and maintenance hub; masonry / steel roof, built 2017; one story; 900) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 629.89 Tm (m2; 100% occupied) Tj ET
+0.39 0.43 0.48 rg BT /F2 8.5 Tf 1 0 0 1 36.00 611.89 Tm (Protection) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 611.89 Tm (Both locations have monitored alarms, extinguishers and fire detection. C-P01 kitchen has) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 161.00 599.89 Tm (suppression equipment; no blanket sprinkler declaration is made.) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 558.09 146.52 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 42.00 566.89 Tm (Location) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+182.52 558.09 94.19 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 188.52 566.89 Tm (Buildings) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+276.71 558.09 94.19 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 282.71 566.89 Tm (Contents) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+370.90 558.09 94.19 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 376.90 566.89 Tm (Stock) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+465.09 558.09 94.19 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 471.09 566.89 Tm (Business income) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 535.29 146.52 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 544.09 Tm (C-P01 Guest lodge) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+182.52 535.29 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 219.11 544.09 Tm (14,800,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+276.71 535.29 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 317.80 544.09 Tm (2,200,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+370.90 535.29 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 418.69 544.09 Tm (180,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+465.09 535.29 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 506.18 544.09 Tm (2,400,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 512.49 146.52 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 521.29 Tm (C-P02 Catering / service hub) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+182.52 512.49 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 223.61 521.29 Tm (6,400,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+276.71 512.49 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 317.80 521.29 Tm (1,350,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+370.90 512.49 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 418.69 521.29 Tm (420,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+465.09 512.49 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 506.18 521.29 Tm (1,200,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 489.69 146.52 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 498.49 Tm (TOTAL ZAR) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+182.52 489.69 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 219.11 498.49 Tm (21,200,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+276.71 489.69 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 317.80 498.49 Tm (3,550,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+370.90 489.69 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 418.69 498.49 Tm (600,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+465.09 489.69 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 506.18 498.49 Tm (3,600,000.00) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 472.69 Tm (Property valuation is reinstatement cost, excluding land; stock is at cost. Business income indemnity is 12 months with a) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 459.64 Tm (48-hour waiting period, following insured damage. Gross-profit declarations are ZAR 200,000 per month for C-P01 and) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 446.59 Tm (ZAR 100,000 per month for C-P02, producing the annual limits above.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 426.54 Tm (Additional increased cost of working: ZAR 500,000 per event, within the business income limit. Loss of attraction without) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 413.49 Tm (insured physical damage is not included.) Tj ET
+0.77 0.82 0.85 rg
+36.00 38.50 523.28 0.50 re f
+0.39 0.43 0.48 rg BT /F2 7.5 Tf 1 0 0 1 36.00 27.00 Tm (DEMO-COM-2027-003) Tj ET
+0.39 0.43 0.48 rg BT /F1 7 Tf 1 0 0 1 398.19 27.00 Tm (Page 2 of 6 | All entities and identifiers are invented.) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 10603 >>
+stream
+0.07 0.16 0.26 rg
+0.00 774.89 595.28 67.00 re f
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 36.00 819.89 Tm (EXAMPLE SHIELD | FICTIONAL INSURANCE SCHEDULE) Tj ET
+1 1 1 rg BT /F2 16 Tf 1 0 0 1 36.00 794.89 Tm (COMBINED PROPERTY AND MOTOR SCHEDULE) Tj ET
+1 0.94 0.8 rg
+0.00 754.89 595.28 20.00 re f
+0.4 0.23 0.04 rg BT /F2 7.5 Tf 1 0 0 1 36.00 760.89 Tm (SYNTHETIC DEMONSTRATION DATA - NOT A POLICY - NO INSURANCE COVER) Tj ET
+0.0 0.38 0.43 rg BT /F2 11 Tf 1 0 0 1 36.00 731.89 Tm (03 | Current vehicle schedule and garaging) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 689.09 209.31 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 42.00 697.89 Tm (Unit / description) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 689.09 41.86 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 251.31 697.89 Tm (Year) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+287.17 689.09 94.19 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 293.17 697.89 Tm (Demo registration) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+381.36 689.09 104.66 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 387.36 697.89 Tm (Value ZAR) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+486.02 689.09 73.26 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 492.02 697.89 Tm (Base) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 666.29 209.31 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 675.09 Tm (C-V01 Toyota Quantum 2.8 GL - guest shuttle) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 666.29 41.86 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 675.09 Tm (2024) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+287.17 666.29 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 293.17 675.09 Tm (DEMO-C001) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+381.36 666.29 104.66 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 439.62 675.09 Tm (690,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+486.02 666.29 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 492.02 675.09 Tm (C-P01) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 643.49 209.31 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 652.29 Tm (C-V02 Hyundai H-1 - guest / staff transport) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 643.49 41.86 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 652.29 Tm (2022) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+287.17 643.49 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 293.17 652.29 Tm (DEMO-C002) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+381.36 643.49 104.66 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 439.62 652.29 Tm (420,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+486.02 643.49 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 492.02 652.29 Tm (C-P01) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 620.69 209.31 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 629.49 Tm (C-V03 Toyota Hilux 2.4 single cab - maintenance) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 620.69 41.86 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 629.49 Tm (2023) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+287.17 620.69 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 293.17 629.49 Tm (DEMO-C003) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+381.36 620.69 104.66 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 439.62 629.49 Tm (410,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+486.02 620.69 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 492.02 629.49 Tm (C-P02) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 597.89 209.31 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 606.69 Tm (C-V04 Isuzu D-Max 1.9 single cab - deliveries) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 597.89 41.86 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 606.69 Tm (2025) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+287.17 597.89 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 293.17 606.69 Tm (DEMO-C004) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+381.36 597.89 104.66 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 439.62 606.69 Tm (495,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+486.02 597.89 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 492.02 606.69 Tm (C-P02) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 575.09 209.31 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 583.89 Tm (C-V05 Suzuki Ertiga 1.5 - staff business) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 575.09 41.86 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 583.89 Tm (2024) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+287.17 575.09 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 293.17 583.89 Tm (DEMO-C005) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+381.36 575.09 104.66 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 439.62 583.89 Tm (295,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+486.02 575.09 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 492.02 583.89 Tm (C-P01) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 552.29 209.31 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 561.09 Tm (C-V06 Toyota Avanza 1.5 - local errands) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 552.29 41.86 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 561.09 Tm (2019) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+287.17 552.29 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 293.17 561.09 Tm (DEMO-C006) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+381.36 552.29 104.66 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 439.62 561.09 Tm (185,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+486.02 552.29 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 492.02 561.09 Tm (C-P02) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 529.49 209.31 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 538.29 Tm (TOTAL - SIX VEHICLES) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 529.49 41.86 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 538.29 Tm () Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+287.17 529.49 94.19 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 293.17 538.29 Tm () Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+381.36 529.49 104.66 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 432.92 538.29 Tm (2,495,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+486.02 529.49 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 492.02 538.29 Tm () Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 493.69 73.26 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 42.00 502.49 Tm (Unit) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+109.26 493.69 204.08 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 115.26 502.49 Tm (VIN / serial - deliberately synthetic) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+313.34 493.69 245.94 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 319.34 502.49 Tm (Use / conditions) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 470.89 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 479.69 Tm (C-V01) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+109.26 470.89 204.08 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 115.26 479.69 Tm (DEMO-CVIN-000001) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+313.34 470.89 245.94 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 319.34 479.69 Tm (Guest transport, not for fare or reward) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 448.09 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 456.89 Tm (C-V02) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+109.26 448.09 204.08 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 115.26 456.89 Tm (DEMO-CVIN-000002) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+313.34 448.09 245.94 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 319.34 456.89 Tm (Guest transport, not for fare or reward) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 425.29 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 434.09 Tm (C-V03) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+109.26 425.29 204.08 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 115.26 434.09 Tm (DEMO-CVIN-000003) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+313.34 425.29 245.94 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 319.34 434.09 Tm (Insured business use only) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 402.49 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 411.29 Tm (C-V04) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+109.26 402.49 204.08 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 115.26 411.29 Tm (DEMO-CVIN-000004) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+313.34 402.49 245.94 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 319.34 411.29 Tm (Insured business use only) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 379.69 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 388.49 Tm (C-V05) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+109.26 379.69 204.08 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 115.26 388.49 Tm (DEMO-CVIN-000005) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+313.34 379.69 245.94 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 319.34 388.49 Tm (Insured business use only) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 356.89 73.26 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 365.69 Tm (C-V06) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+109.26 356.89 204.08 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 115.26 365.69 Tm (DEMO-CVIN-000006) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+313.34 356.89 245.94 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 319.34 365.69 Tm (Insured business use only) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 339.89 Tm (Comprehensive motor cover applies. Overnight garaging is at the corresponding scheduled property address. All) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 326.84 Tm (accessories are included in vehicle values. The Quantum has 14 seats; the H-1 has nine. Seat and licence-class limits) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 313.79 Tm (apply. All registrations and asset identifiers are non-real demonstration strings.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 293.74 Tm (Passenger liability is ZAR 10,000,000 per event; guest transport for separate payment is excluded. Standard motor excess) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 280.69 Tm (is 5% of claim, minimum ZAR 5,000; theft excess is 10%, minimum ZAR 10,000; windscreen excess is ZAR 1,500.) Tj ET
+0.77 0.82 0.85 rg
+36.00 38.50 523.28 0.50 re f
+0.39 0.43 0.48 rg BT /F2 7.5 Tf 1 0 0 1 36.00 27.00 Tm (DEMO-COM-2027-003) Tj ET
+0.39 0.43 0.48 rg BT /F1 7 Tf 1 0 0 1 398.19 27.00 Tm (Page 3 of 6 | All entities and identifiers are invented.) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 5456 >>
+stream
+0.07 0.16 0.26 rg
+0.00 774.89 595.28 67.00 re f
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 36.00 819.89 Tm (EXAMPLE SHIELD | FICTIONAL INSURANCE SCHEDULE) Tj ET
+1 1 1 rg BT /F2 16 Tf 1 0 0 1 36.00 794.89 Tm (COMBINED PROPERTY AND MOTOR SCHEDULE) Tj ET
+1 0.94 0.8 rg
+0.00 754.89 595.28 20.00 re f
+0.4 0.23 0.04 rg BT /F2 7.5 Tf 1 0 0 1 36.00 760.89 Tm (SYNTHETIC DEMONSTRATION DATA - NOT A POLICY - NO INSURANCE COVER) Tj ET
+0.0 0.38 0.43 rg BT /F2 11 Tf 1 0 0 1 36.00 731.89 Tm (04 | Extensions, liability and special conditions) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 688.41 214.54 23.48 re B
+1 1 1 rg BT /F2 8.5 Tf 1 0 0 1 42.00 697.39 Tm (Section / extension) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+250.54 688.41 308.74 23.48 re B
+1 1 1 rg BT /F2 8.5 Tf 1 0 0 1 256.54 697.39 Tm (Limit and application) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 653.46 214.54 34.95 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 673.91 Tm (Public liability) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+250.54 653.46 308.74 34.95 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 673.91 Tm (ZAR 10,000,000 per occurrence; ZAR 20,000,000 annual aggregate; ZAR) Tj ET
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 662.44 Tm (5,000 excess) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 629.99 214.54 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 638.96 Tm (Employers liability) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+250.54 629.99 308.74 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 638.96 Tm (ZAR 5,000,000 per occurrence; no substitute for any compulsory scheme) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 606.51 214.54 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 615.49 Tm (Guest effects) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+250.54 606.51 308.74 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 615.49 Tm (ZAR 50,000 per room, maximum ZAR 500,000 per event) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 571.56 214.54 34.95 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 592.01 Tm (Money) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+250.54 571.56 308.74 34.95 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 592.01 Tm (ZAR 50,000 in approved safe / transit; ZAR 10,000 at other times; ZAR) Tj ET
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 580.54 Tm (2,500 excess) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 536.61 214.54 34.95 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 557.06 Tm (Portable electronic equipment) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+250.54 536.61 308.74 34.95 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 557.06 Tm (ZAR 300,000 aggregate; ZAR 40,000 per item; 10% excess, minimum) Tj ET
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 545.59 Tm (ZAR 2,500) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 513.14 214.54 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 522.11 Tm (Deterioration of refrigerated stock) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+250.54 513.14 308.74 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 522.11 Tm (ZAR 150,000, within stock sums insured; six-hour time excess) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 489.66 214.54 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 498.64 Tm (Debris removal) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+250.54 489.66 308.74 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 498.64 Tm (10% of affected building value, within that value) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 466.19 214.54 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 42.00 475.16 Tm (Temporary vehicle replacement hire) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+250.54 466.19 308.74 23.48 re B
+0.13 0.17 0.21 rg BT /F1 8.5 Tf 1 0 0 1 256.54 475.16 Tm (14 days, ZAR 600 per day, following an admitted motor claim) Tj ET
+0.0 0.38 0.43 rg BT /F2 10.5 Tf 1 0 0 1 36.00 449.19 Tm (Property deductibles and operating conditions) Tj ET
+0.77 0.82 0.85 rg
+36.00 440.59 523.28 0.60 re f
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 424.19 Tm (- Fire / storm property damage: ZAR 10,000 each event. Escape of water: 5% of claim, minimum ZAR 5,000. Flood: 2% of) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 411.14 Tm (affected building sum insured, minimum ZAR 25,000.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 391.09 Tm (- Maintain kitchen extraction cleaning, gas-service records, emergency lighting and fire-equipment inspections. Notify) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 378.04 Tm (building work, a material occupancy change or vacancy over 30 days.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 357.99 Tm (- No cover is illustrated for gradual deterioration, unreported structural defects, intentional acts, standalone cyber loss, war) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 344.94 Tm (or nuclear contamination.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 324.89 Tm (- Example Property Finance Ltd is noted as mortgagee on C-P01; Demo Vehicle Finance Ltd is noted on C-V01 and C-V04.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 311.84 Tm (No real financial institution or account is represented.) Tj ET
+0.77 0.82 0.85 rg
+36.00 38.50 523.28 0.50 re f
+0.39 0.43 0.48 rg BT /F2 7.5 Tf 1 0 0 1 36.00 27.00 Tm (DEMO-COM-2027-003) Tj ET
+0.39 0.43 0.48 rg BT /F1 7 Tf 1 0 0 1 398.19 27.00 Tm (Page 4 of 6 | All entities and identifiers are invented.) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 14 0 R >>
+endobj
+14 0 obj
+<< /Length 6070 >>
+stream
+0.07 0.16 0.26 rg
+0.00 774.89 595.28 67.00 re f
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 36.00 819.89 Tm (EXAMPLE SHIELD | FICTIONAL INSURANCE SCHEDULE) Tj ET
+1 1 1 rg BT /F2 16 Tf 1 0 0 1 36.00 794.89 Tm (COMBINED PROPERTY AND MOTOR SCHEDULE) Tj ET
+1 0.94 0.8 rg
+0.00 754.89 595.28 20.00 re f
+0.4 0.23 0.04 rg BT /F2 7.5 Tf 1 0 0 1 36.00 760.89 Tm (SYNTHETIC DEMONSTRATION DATA - NOT A POLICY - NO INSURANCE COVER) Tj ET
+0.0 0.38 0.43 rg BT /F2 11 Tf 1 0 0 1 36.00 731.89 Tm (05 | Revised premium and midterm endorsement) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 687.74 397.69 24.15 re B
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 42.00 696.89 Tm (Annual premium calculation) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 687.74 125.59 24.15 re B
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 439.69 696.89 Tm (ZAR) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 663.59 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 672.74 Tm (Buildings) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 663.59 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 513.28 672.74 Tm (85,000.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 639.44 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 648.59 Tm (Contents and stock) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 639.44 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 513.28 648.59 Tm (18,400.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 615.29 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 624.44 Tm (Business income) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 615.29 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 513.29 624.44 Tm (11,200.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 591.14 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 600.29 Tm (Motor fleet - six vehicles) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 591.14 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 513.28 600.29 Tm (99,800.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 566.99 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 576.14 Tm (Public / employers liability) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 566.99 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 518.28 576.14 Tm (7,500.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 542.84 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 551.99 Tm (Money) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 542.84 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 518.28 551.99 Tm (1,800.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 518.69 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 527.84 Tm (Portable electronic equipment) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 518.69 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 518.28 527.84 Tm (4,200.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 494.54 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 503.69 Tm (Risk premium subtotal) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 494.54 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 508.28 503.69 Tm (227,900.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 470.39 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 479.54 Tm (Administration fee) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 470.39 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 518.28 479.54 Tm (2,100.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 446.24 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 455.39 Tm (Total excluding illustrative tax) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 446.24 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 508.28 455.39 Tm (230,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 422.09 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 431.24 Tm (Illustrative VAT at 15.00%) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 422.09 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 513.28 431.24 Tm (34,500.00) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 397.94 397.69 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 42.00 407.09 Tm (TOTAL ANNUAL PREMIUM INCLUDING TAX) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+433.69 397.94 125.59 24.15 re B
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 508.28 407.09 Tm (264,500.00) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 380.94 Tm (Payment basis: annual in advance, or 11 monthly instalments of ZAR 22,041.67 and one final instalment of ZAR 22,041.63.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 367.89 Tm (No credit charge is assumed. Tax is a demonstration assumption, not tax advice. No bank or payment details are provided.) Tj ET
+0.0 0.38 0.43 rg BT /F2 10.5 Tf 1 0 0 1 36.00 347.84 Tm (DEMO-C02 - current vehicle value amendment) Tj ET
+0.77 0.82 0.85 rg
+36.00 339.24 523.28 0.60 re f
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 322.84 Tm (Effective 2027-07-01, C-V04's value changes from the superseded ZAR 455,000.00 to the CURRENT ZAR 495,000.00) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 309.79 Tm (shown on page 3. The additional annual motor risk premium is ZAR 1,600.00 \(4% of ZAR 40,000.00\). No vehicle is added) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 296.74 Tm (or deleted.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 276.69 Tm (Pro-rata calculation: 275 unexpired days / 366 policy days, including leap day. Additional net premium ZAR 1,202.19,) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 263.64 Tm (illustrative tax ZAR 180.33, total additional amount ZAR 1,382.52. The revised annual figures above already include the) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 250.59 Tm (uplift; do not add this one-off adjustment to those annual totals a second time.) Tj ET
+0.77 0.82 0.85 rg
+36.00 38.50 523.28 0.50 re f
+0.39 0.43 0.48 rg BT /F2 7.5 Tf 1 0 0 1 36.00 27.00 Tm (DEMO-COM-2027-003) Tj ET
+0.39 0.43 0.48 rg BT /F1 7 Tf 1 0 0 1 398.19 27.00 Tm (Page 5 of 6 | All entities and identifiers are invented.) Tj ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 16 0 R >>
+endobj
+16 0 obj
+<< /Length 4951 >>
+stream
+0.07 0.16 0.26 rg
+0.00 774.89 595.28 67.00 re f
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 36.00 819.89 Tm (EXAMPLE SHIELD | FICTIONAL INSURANCE SCHEDULE) Tj ET
+1 1 1 rg BT /F2 16 Tf 1 0 0 1 36.00 794.89 Tm (COMBINED PROPERTY AND MOTOR SCHEDULE) Tj ET
+1 0.94 0.8 rg
+0.00 754.89 595.28 20.00 re f
+0.4 0.23 0.04 rg BT /F2 7.5 Tf 1 0 0 1 36.00 760.89 Tm (SYNTHETIC DEMONSTRATION DATA - NOT A POLICY - NO INSURANCE COVER) Tj ET
+0.0 0.38 0.43 rg BT /F2 11 Tf 1 0 0 1 36.00 731.89 Tm (06 | Conditions, evidence and interpretation guide) Tj ET
+0.0 0.38 0.43 rg BT /F2 10.5 Tf 1 0 0 1 36.00 707.89 Tm (Endorsements in force) Tj ET
+0.77 0.82 0.85 rg
+36.00 699.29 523.28 0.60 re f
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 664.09 99.42 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 42.00 672.89 Tm (Reference) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+135.42 664.09 109.89 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 141.42 672.89 Tm (Effective) Tj ET
+0.0 0.38 0.43 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 664.09 313.97 22.80 re B
+1 1 1 rg BT /F2 8 Tf 1 0 0 1 251.31 672.89 Tm (Effect) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 641.29 99.42 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 650.09 Tm (DEMO-C01) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+135.42 641.29 109.89 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 141.42 650.09 Tm (2027-04-01) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 641.29 313.97 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 650.09 Tm (Guest-effects and refrigerated-stock extensions included) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 618.49 99.42 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 627.29 Tm (DEMO-C02) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+135.42 618.49 109.89 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 141.42 627.29 Tm (2027-07-01) Tj ET
+1 1 1 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 618.49 313.97 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 627.29 Tm (C-V04 value increased; current total vehicle value ZAR 2,495,000.00) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+36.00 595.69 99.42 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 42.00 604.49 Tm (DEMO-C03) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+135.42 595.69 109.89 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 141.42 604.49 Tm (2027-04-01) Tj ET
+0.94 0.96 0.97 rg
+0.77 0.82 0.85 RG 0.45 w
+245.31 595.69 313.97 22.80 re B
+0.13 0.17 0.21 rg BT /F1 8 Tf 1 0 0 1 251.31 604.49 Tm (Guest transport limited to insured operations, not for fare or reward) Tj ET
+0.0 0.38 0.43 rg BT /F2 10.5 Tf 1 0 0 1 36.00 578.69 Tm (Claims and supporting evidence) Tj ET
+0.77 0.82 0.85 rg
+36.00 570.09 523.28 0.60 re f
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 553.69 Tm (Notify combined.claims@example.invalid promptly with the policy reference, location or vehicle unit, event date and a) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 540.64 Tm (description. Preserve incident records, photographs, invoices, estimates, occupancy records and vehicle logs. Secure the) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 527.59 Tm (scene and prevent avoidable further damage. Do not admit liability on behalf of the fictional insurer.) Tj ET
+0.0 0.38 0.43 rg BT /F2 10.5 Tf 1 0 0 1 36.00 507.54 Tm (Schedule interpretation) Tj ET
+0.77 0.82 0.85 rg
+36.00 498.94 523.28 0.60 re f
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 482.54 Tm (- Use CURRENT revision 02 values. The prior C-V04 value is included solely to demonstrate endorsement arithmetic and is) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 469.49 Tm (not an additional item.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 449.44 Tm (- There are two insured property locations and six vehicles. The fleet values must be totalled separately from building,) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 436.39 Tm (contents, stock and interruption values.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 416.34 Tm (- A general property schema may represent only one location. Use a multi-location or combined schema when extracting all) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 403.29 Tm (sections of this document.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 383.24 Tm (- Limits, sub-limits and excesses apply to different coverage sections and should not be added together as an asset sum) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 370.19 Tm (insured.) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 350.14 Tm (- Every name, address, contact, identifier and amount is fictional. No licence, registration, actual insurance cover, legal) Tj ET
+0.13 0.17 0.21 rg BT /F1 9 Tf 1 0 0 1 36.00 337.09 Tm (advice or claims entitlement is represented.) Tj ET
+0.77 0.82 0.85 rg
+36.00 38.50 523.28 0.50 re f
+0.39 0.43 0.48 rg BT /F2 7.5 Tf 1 0 0 1 36.00 27.00 Tm (DEMO-COM-2027-003) Tj ET
+0.39 0.43 0.48 rg BT /F1 7 Tf 1 0 0 1 398.19 27.00 Tm (Page 6 of 6 | All entities and identifiers are invented.) Tj ET
+endstream
+endobj
+17 0 obj
+<< /Title (COMBINED PROPERTY AND MOTOR SCHEDULE) /Author (Fictional demonstration data) /Creator (AI Quote Intake Hub synthetic fixtures) /Producer (Local synthetic PDF generator) /CreationDate (D:20261212000000Z) >>
+endobj
+xref
+0 18
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000154 00000 n 
+0000000224 00000 n 
+0000000299 00000 n 
+0000000441 00000 n 
+0000005626 00000 n 
+0000005768 00000 n 
+0000011752 00000 n 
+0000011895 00000 n 
+0000022552 00000 n 
+0000022696 00000 n 
+0000028205 00000 n 
+0000028349 00000 n 
+0000034472 00000 n 
+0000034616 00000 n 
+0000039620 00000 n 
+trailer
+<< /Size 18 /Root 1 0 R /Info 17 0 R >>
+startxref
+39853
+%%EOF
