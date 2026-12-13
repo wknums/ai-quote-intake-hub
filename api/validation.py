@@ -153,6 +153,12 @@ def _has_evidence(value):
     return _has_value(value)
 
 
+def validate_confidence(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+        raise ValueError("Confidence must be a finite number between 0 and 1")
+    return float(value)
+
+
 def finalize_extraction(data: object, schema: dict) -> dict:
     if not isinstance(data, dict):
         raise ValueError("Extraction is not an object")

@@ -137,8 +137,12 @@ class ClaimRequest(StrictRequest):
     filename: str = Field(default="claim_image.jpg", min_length=1, max_length=255)
 
 
-def success(data: dict) -> dict:
-    return {"success": True, "data": data, "error": None}
+def success(result: services.ExtractionResult) -> dict:
+    return {
+        "success": True, "data": result.data, "error": None,
+        "confidence": {"score": result.confidence, "source": "model_self_reported", "calibrated": False},
+        "ocr_confidence": result.ocr_confidence,
+    }
 
 
 @app.get("/health")
@@ -193,8 +197,8 @@ async def extract(files: list[UploadFile] = File(...), target_schema: str = Form
 async def structured_ocr(document: tuple[bytes, str], target: dict) -> dict:
     # Both adapters use the exact same native processing and final validation.
     content, ext = document
-    data = await services.ocr_json(content, ext, target)
-    return success(data)
+    result = await services.ocr_json(content, ext, target)
+    return success(result)
 
 
 @app.post("/ocr_json")

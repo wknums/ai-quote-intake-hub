@@ -339,9 +339,9 @@ an independently secured access layer and deliberate identity design.
 | Endpoint | Request | Successful response |
 |---|---|---|
 | `/health` | GET, anonymous | `status: healthy` |
-| `/tools/ocr` | JSON `document_base64`, `filename` | `status`, `text`, `character_count`, `pages_processed`, `error` |
-| `/tools/classify` | JSON `email_text` (nonblank, 1..65536 characters) | `success`, `data`, `error`; `data` conforms to `schemas/email-classification.json` |
-| `/tools/ocr_json` | JSON `document_base64`, `filename`, object `schema` | `success`, `data`, `error` |
+| `/tools/ocr` | JSON `document_base64`, `filename` | `status`, `text`, `character_count`, `pages_processed`, `error`, provider `confidence` |
+| `/tools/classify` | JSON `email_text` (nonblank, 1..65536 characters) | `success`, `data`, `error`, `confidence`, `ocr_confidence: null`; `data` conforms to `schemas/email-classification.json` |
+| `/tools/ocr_json` | JSON `document_base64`, `filename`, object `schema` | `success`, `data`, `error`, `confidence`, `ocr_confidence` |
 | `/ocr_json` | Multipart `file` and `schema` or `schema_file` | same envelope |
 | `/extract` | Multipart `files` and JSON-string `schema` | same envelope |
 | `/process-claim/multi-upload` | Multipart `files` | same envelope |
@@ -356,5 +356,55 @@ Files: 1..20 for multi-upload, at most 50 MiB each, PDF/JPEG/PNG with matching
 signature. Schema: inline Draft 7 object, at most 65536 bytes/depth 16, no
 references. Final model JSON is validated against the schema.
 
-The motor-fleet schema's confidence values are deterministic field-completeness
-scores, **not calibrated probabilities or underwriting approval**.
+### Confidence metadata and output-panel metrics
+
+Structured extraction returns an unchanged schema-conforming `data` object,
+plus `confidence` and `ocr_confidence` metadata. Classification returns model
+confidence without OCR metadata. For example:
+
+```json
+{
+  "success": true,
+  "data": {"policy_number": "DEMO-001"},
+  "error": null,
+  "confidence": {
+    "score": 0.87,
+    "source": "model_self_reported",
+    "calibrated": false
+  },
+  "ocr_confidence": {
+    "score": 0.98,
+    "minimum_score": 0.66,
+    "source": "ocr_provider",
+    "aggregation": "mean_page_confidence",
+    "calibrated": false,
+    "page_count": 2,
+    "scored_page_count": 2
+  }
+}
+```
+
+The JSON extractor supplies its confidence in the same model call as the data;
+the API rejects missing, nonnumeric, nonfinite or out-of-range model scores.
+This is **uncalibrated model self-assessment**, not a measured probability that
+the extraction is correct. Native annotation endpoints request the same
+data/confidence separation without adding another model call.
+
+OCR requests ask the provider for page confidence. `score` is the mean of page
+averages, weighted by page count across documents, rounded to six decimals.
+`minimum_score` is the lowest provider-reported token minimum across those
+pages. These recognition scores do not measure semantic extraction accuracy.
+If any page lacks scores, the overall score is `null`, with actual scored/total
+counts retained; invalid reported scores fail instead of being silently clamped.
+OCR Text exposes this metadata as its `confidence` field.
+
+Every Streamlit output panel shows **AI extraction confidence** and/or **OCR
+recognition confidence** as appropriate. Missing metadata from an older API or
+incomplete provider scores displays **N/A** with an explanation. The existing
+Download JSON action still exports the schema data for structured results;
+confidence metadata is available in the API response and the panel metrics.
+
+The motor-fleet schema's item/overall confidence values are still deterministic
+field-completeness scores. They are separate from model self-assessment and
+provider recognition confidence. None of these scores constitutes underwriting
+approval or substitutes for validation and human review.

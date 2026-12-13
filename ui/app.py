@@ -41,10 +41,45 @@ def schema_input(key: str) -> str | None:
     return st.text_area("Target JSON Schema (Draft 7)", height=260, key=text_key)
 
 
+def show_confidence(confidence: object, label: str):
+    if confidence is None:
+        st.metric(label, "N/A")
+        st.caption("This API response did not report confidence; no score has been invented.")
+        return
+    if (
+        not isinstance(confidence, dict)
+        or not isinstance(confidence.get("source"), str)
+        or confidence["source"] not in {"model_self_reported", "ocr_provider"}
+        or confidence.get("calibrated") is not False
+        or "score" not in confidence
+    ):
+        st.error("API returned invalid confidence metadata.")
+        return
+    score = confidence["score"]
+    if score is None and confidence["source"] == "ocr_provider":
+        st.metric(label, "N/A")
+        st.caption("Confidence was not reported for all OCR pages; no overall score has been invented.")
+        return
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 1:
+        st.error("API returned an invalid confidence score.")
+        return
+    st.metric(label, f"{score:.1%}")
+    if confidence["source"] == "model_self_reported":
+        st.caption("Model self-assessment: not calibrated and not a guarantee of extraction accuracy.")
+    else:
+        st.caption("OCR provider mean page confidence: not calibrated and not a semantic-extraction score.")
+
+
 def show_result(result: dict, key: str):
     if result.get("success") is False or result.get("status") == "error":
         st.error(result.get("error", "Processing failed"))
         return
+    if "text" in result:
+        show_confidence(result.get("confidence"), "OCR recognition confidence")
+    else:
+        show_confidence(result.get("confidence"), "AI extraction confidence")
+        if result.get("ocr_confidence") is not None:
+            show_confidence(result["ocr_confidence"], "OCR recognition confidence")
     if "text" in result:
         st.text_area("OCR text", result["text"], height=350, key=f"{key}-text")
     data = result.get("data", result)

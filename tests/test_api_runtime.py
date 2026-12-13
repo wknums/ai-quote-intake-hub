@@ -77,10 +77,13 @@ def body(schema=SCHEMA, encoded=ENCODED, filename="document.pdf"):
     return {"document_base64": encoded, "filename": filename, "schema": schema}
 
 
-def model_response(text):
+def model_response(text, confidence=0.9):
     return {"status": "completed", "output": [
         {"type": "reasoning"},
-        {"type": "message", "content": [{"type": "output_text", "text": text}]},
+        {"type": "message", "content": [{
+            "type": "output_text",
+            "text": json.dumps({"data": json.loads(text), "confidence": confidence}),
+        }]},
     ]}
 
 
@@ -177,11 +180,15 @@ def test_auth_claim_rejections(runtime, signing_key, changes, remove, status):
 ])
 def test_valid_signed_app_and_delegated_tokens(runtime, signing_key, monkeypatch, changes):
     async def annotation(*_args):
-        return {"document_annotation": '{"value":"synthetic"}'}
+        return {"document_annotation": '{"data":{"value":"synthetic"},"confidence":0.9}'}
     monkeypatch.setattr(services, "_ocr", annotation)
     response = runtime.post("/tools/ocr_json", json=body(), headers=headers(signing_key, changes))
     assert response.status_code == 200
-    assert response.json() == {"success": True, "data": {"value": "synthetic"}, "error": None}
+    assert response.json() == {
+        "success": True, "data": {"value": "synthetic"}, "error": None,
+        "confidence": {"score": 0.9, "source": "model_self_reported", "calibrated": False},
+        "ocr_confidence": None,
+    }
 
 
 def test_signature_and_algorithm_are_verified(runtime, signing_key):
@@ -205,7 +212,7 @@ def test_native_multipart_and_json_adapters_are_equivalent(runtime, signing_key,
     calls = []
     async def post(path, payload):
         calls.append((path, payload))
-        return {"document_annotation": {"value": "synthetic"}}
+        return {"document_annotation": {"data": {"value": "synthetic"}, "confidence": 0.9}}
     monkeypatch.setattr(services, "_post", post)
     response = runtime.post("/ocr_json", headers=headers(signing_key),
                             files={"file": ("document.pdf", PDF, "application/pdf")},
@@ -220,6 +227,7 @@ def test_native_multipart_and_json_adapters_are_equivalent(runtime, signing_key,
     assert calls[0] == calls[1] == calls[2]
     assert calls[0][0] == "/providers/mistral/azure/ocr"
     assert calls[0][1]["model"] == "ocr-deployment"
+    assert calls[0][1]["document_annotation_format"]["json_schema"]["schema"]["properties"]["data"] == SCHEMA
 
 
 @pytest.mark.parametrize("schema", [
@@ -304,10 +312,111 @@ def test_confidence_behavior_and_all_neutral_schemas():
     assert validation.finalize_extraction({"value": "x"}, SCHEMA) == {"value": "x"}
 
 
+def test_model_confidence_is_separate_from_schema_and_ocr_confidence(runtime, signing_key, monkeypatch):
+    async def post(path, payload):
+        if path.endswith("/ocr"):
+            assert payload["confidence_scores_granularity"] == "page"
+            return {"pages": [{
+                "markdown": "synthetic",
+                "confidence_scores": {"average_page_confidence_score": 0.8, "minimum_page_confidence_score": 0.2},
+            }]}
+        return model_response('{"value":"synthetic"}', 0.73)
+
+    monkeypatch.setattr(services, "_post", post)
+    response = runtime.post("/extract", files={"files": ("synthetic.pdf", PDF, "application/pdf")},
+                            data={"schema": json.dumps(SCHEMA)}, headers=headers(signing_key))
+    assert response.status_code == 200
+    result = response.json()
+    assert result["data"] == {"value": "synthetic"}
+    assert result["confidence"] == {"score": 0.73, "source": "model_self_reported", "calibrated": False}
+    assert result["ocr_confidence"]["score"] == 0.8
+    assert result["ocr_confidence"]["minimum_score"] == 0.2
+    assert result["ocr_confidence"]["source"] == "ocr_provider"
+
+
+@pytest.mark.parametrize("fields", [
+    {}, {"confidence": -0.01}, {"confidence": 1.01}, {"confidence": True},
+    {"confidence": "0.9"}, {"confidence": None}, {"confidence": float("nan")},
+])
+def test_invalid_model_confidence_is_not_accepted(runtime, signing_key, monkeypatch, fields):
+    async def post(path, _payload):
+        if path.endswith("/ocr"):
+            return {"pages": [{"markdown": "synthetic"}]}
+        response = model_response('{"value":"synthetic"}')
+        response["output"][-1]["content"][0]["text"] = json.dumps({"data": {"value": "synthetic"}} | fields)
+        return response
+
+    monkeypatch.setattr(services, "_post", post)
+    response = runtime.post("/extract", files={"files": ("synthetic.pdf", PDF, "application/pdf")},
+                            data={"schema": json.dumps(SCHEMA)}, headers=headers(signing_key))
+    assert response.status_code == 502 and response.json()["data"] is None
+
+
+def test_ocr_confidence_is_page_weighted_across_documents(runtime, signing_key, monkeypatch):
+    calls = 0
+
+    async def post(path, _payload):
+        nonlocal calls
+        if not path.endswith("/ocr"):
+            return model_response('{"value":"synthetic"}', 0.72)
+        calls += 1
+        scores = [0.6, 0.8] if calls == 1 else [1.0]
+        return {"pages": [{"markdown": "synthetic", "confidence_scores": {
+            "average_page_confidence_score": score, "minimum_page_confidence_score": 0.2,
+        }} for score in scores]}
+
+    monkeypatch.setattr(services, "_post", post)
+    response = runtime.post("/extract", files=[
+        ("files", ("first.pdf", PDF, "application/pdf")),
+        ("files", ("second.pdf", PDF, "application/pdf")),
+    ], data={"schema": json.dumps(SCHEMA)}, headers=headers(signing_key))
+    assert response.status_code == 200
+    confidence = response.json()["ocr_confidence"]
+    assert confidence["score"] == 0.8
+    assert confidence["page_count"] == confidence["scored_page_count"] == 3
+
+
+@pytest.mark.parametrize("reported", [True, False])
+def test_raw_ocr_confidence_is_reported_or_explicitly_unavailable(runtime, signing_key, monkeypatch, reported):
+    async def post(*_args):
+        page = {"markdown": "synthetic"}
+        if reported:
+            page["confidence_scores"] = {
+                "average_page_confidence_score": 0.0, "minimum_page_confidence_score": 0.0,
+            }
+        return {"pages": [page]}
+
+    monkeypatch.setattr(services, "_post", post)
+    response = runtime.post("/tools/ocr", json={"document_base64": ENCODED, "filename": "synthetic.pdf"},
+                            headers=headers(signing_key))
+    assert response.status_code == 200
+    confidence = response.json()["confidence"]
+    assert confidence["score"] == (0.0 if reported else None)
+    assert confidence["scored_page_count"] == (1 if reported else 0)
+    assert confidence["source"] == "ocr_provider" and confidence["calibrated"] is False
+
+
+def test_partial_ocr_confidence_does_not_invent_an_overall_score(runtime, signing_key, monkeypatch):
+    async def post(*_args):
+        return {"pages": [
+            {"markdown": "first", "confidence_scores": {
+                "average_page_confidence_score": 0.9, "minimum_page_confidence_score": 0.5,
+            }},
+            {"markdown": "second"},
+        ]}
+
+    monkeypatch.setattr(services, "_post", post)
+    response = runtime.post("/tools/ocr", json={"document_base64": ENCODED, "filename": "synthetic.pdf"},
+                            headers=headers(signing_key))
+    confidence = response.json()["confidence"]
+    assert confidence["score"] is None
+    assert confidence["page_count"] == 2 and confidence["scored_page_count"] == 1
+
+
 @pytest.mark.parametrize("output", [None, {}, [], {"value": 123}, {"value": "x", "extra": "not allowed"}])
 def test_final_ocr_output_is_validated(runtime, signing_key, monkeypatch, output):
     async def post(*_args):
-        return {"document_annotation": output}
+        return {"document_annotation": {"data": output, "confidence": 0.9}}
     monkeypatch.setattr(services, "_post", post)
     response = runtime.post("/tools/ocr_json", json=body(), headers=headers(signing_key))
     assert response.status_code == 502
@@ -318,7 +427,7 @@ def test_all_workflow_routes_and_ocr(runtime, signing_key, monkeypatch):
     calls = []
     async def extraction(documents, schema):
         calls.append((documents, schema))
-        return {"synthetic": True}
+        return services.ExtractionResult({"synthetic": True}, 0.9)
     async def text(*_args):
         return {"status": "success", "text": "synthetic", "character_count": 9, "pages_processed": 1}
     monkeypatch.setattr(services, "extract_documents", extraction)
@@ -352,7 +461,7 @@ def test_upstream_bad_ocr_and_schema_structuring(runtime, monkeypatch):
             return {"pages": [{"markdown": "synthetic"}]}
         return model_response('{"value":"synthetic"}')
     monkeypatch.setattr(services, "_post", structured)
-    assert asyncio.run(services.extract_documents([(PDF, ".pdf")], SCHEMA)) == {"value": "synthetic"}
+    assert asyncio.run(services.extract_documents([(PDF, ".pdf")], SCHEMA)).data == {"value": "synthetic"}
 
 
 @pytest.mark.parametrize("kind", ["status", "timeout", "connection", "json"])
@@ -436,7 +545,8 @@ def test_zero_and_false_still_count_as_evidence(value):
 def test_both_model_paths_reject_successful_empty_objects(runtime, signing_key, monkeypatch):
     async def empty_result(path, _payload):
         if path.endswith("/ocr"):
-            return {"document_annotation": {}, "pages": [{"markdown": "synthetic input text"}]}
+            return {"document_annotation": {"data": {}, "confidence": 0.9},
+                    "pages": [{"markdown": "synthetic input text"}]}
         return model_response("{}")
     monkeypatch.setattr(services, "_post", empty_result)
     optional_schema = {"type": "object", "properties": {"value": {"type": ["string", "null"]}}}
@@ -496,7 +606,11 @@ def test_project_registry_governs_ocr_and_project_responses(runtime, signing_key
     ))
     if classify:
         result = runtime.post("/tools/classify", headers=headers(signing_key), json={"email_text": "synthetic email"})
-        assert result.status_code == 200 and result.json() == {"success": True, "data": CLASSIFICATION, "error": None}
+        assert result.status_code == 200 and result.json() == {
+            "success": True, "data": CLASSIFICATION, "error": None,
+            "confidence": {"score": 0.9, "source": "model_self_reported", "calibrated": False},
+            "ocr_confidence": None,
+        }
         assert [request.method for request in requests] == ["GET", "POST"]
         assert scopes == [services.PROJECT_SCOPE]
         return

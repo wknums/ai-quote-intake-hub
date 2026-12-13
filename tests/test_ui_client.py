@@ -249,6 +249,76 @@ def test_structured_ocr_uses_ocr_then_json_extraction(configured, monkeypatch):
     native.assert_not_called()
 
 
+@pytest.mark.parametrize(("upload_key", "button", "multiple"), [
+    ("claims-files", "Process claims", True),
+    ("extract-files", "Extract with schema", True),
+    ("native-file", "Run structured OCR", False),
+    ("ocr-file", "Run OCR", False),
+])
+def test_each_output_panel_shows_reported_confidence(configured, monkeypatch, upload_key, button, multiple):
+    upload = SimpleNamespace(name="synthetic.pdf", getvalue=lambda: b"%PDF-1.7\nsynthetic")
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: (
+        ([upload] if multiple else upload) if kwargs.get("key") == upload_key else None
+    ))
+    provider = {"score": 0.95, "source": "ocr_provider", "calibrated": False,
+                "page_count": 1, "scored_page_count": 1}
+    structured = {
+        "success": True, "data": {"synthetic": True}, "error": None,
+        "confidence": {"score": 0.82, "source": "model_self_reported", "calibrated": False},
+        "ocr_confidence": provider,
+    }
+    ocr = {"status": "success", "text": "synthetic", "error": None, "confidence": provider}
+    monkeypatch.setattr(client, "process_claim", Mock(return_value=structured))
+    monkeypatch.setattr(client, "extract", Mock(return_value=structured))
+    monkeypatch.setattr(client, "request", Mock(return_value=ocr))
+    app = AppTest.from_file("ui/app.py").run(timeout=20)
+    next(item for item in app.button if item.label == button).click().run(timeout=20)
+    assert not app.exception
+    metrics = {item.label: item.value for item in app.metric}
+    assert metrics["OCR recognition confidence"] == "95.0%"
+    if upload_key != "ocr-file":
+        assert metrics["AI extraction confidence"] == "82.0%"
+    assert any("not calibrated" in item.value for item in app.caption)
+
+
+@pytest.mark.parametrize(("confidence", "expected"), [
+    ({"score": 0.0, "source": "model_self_reported", "calibrated": False}, "0.0%"),
+    (None, "N/A"),
+])
+def test_output_confidence_preserves_zero_and_does_not_invent_scores(configured, monkeypatch, confidence, expected):
+    upload = SimpleNamespace(name="synthetic.pdf", getvalue=lambda: b"%PDF-1.7\nsynthetic")
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: (
+        [upload] if kwargs.get("key") == "claims-files" else None
+    ))
+    result = {"success": True, "data": {"overall_confidence": 1.0}, "error": None}
+    if confidence is not None:
+        result["confidence"] = confidence
+    monkeypatch.setattr(client, "process_claim", Mock(return_value=result))
+    app = AppTest.from_file("ui/app.py").run(timeout=20)
+    next(item for item in app.button if item.label == "Process claims").click().run(timeout=20)
+    assert next(item.value for item in app.metric if item.label == "AI extraction confidence") == expected
+
+
+@pytest.mark.parametrize("confidence", [
+    {"score": True, "source": "model_self_reported", "calibrated": False},
+    {"score": 0.9, "source": {"PRIVATE": True}, "calibrated": False},
+])
+def test_invalid_confidence_metadata_is_visible_without_crashing(configured, monkeypatch, confidence):
+    upload = SimpleNamespace(name="synthetic.pdf", getvalue=lambda: b"%PDF-1.7\nsynthetic")
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: (
+        [upload] if kwargs.get("key") == "claims-files" else None
+    ))
+    monkeypatch.setattr(client, "process_claim", Mock(return_value={
+        "success": True, "data": {"synthetic": True}, "error": None, "confidence": confidence,
+    }))
+    app = AppTest.from_file("ui/app.py").run(timeout=20)
+    next(item for item in app.button if item.label == "Process claims").click().run(timeout=20)
+    assert not app.exception
+    assert any("confidence" in item.value for item in app.error)
+    assert not app.metric
+    assert all("PRIVATE" not in item.value for item in app.error)
+
+
 def test_multi_document_preview_uses_the_selected_file(configured, monkeypatch):
     files = [
         SimpleNamespace(name="first.pdf", getvalue=lambda: b"%PDF-1.7\nfirst"),

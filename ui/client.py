@@ -37,6 +37,16 @@ INFERENCE_GUIDANCE = {
     "Model must be a deployment of the project's parent Foundry account": (
         "Verify both model deployments belong to the configured Foundry account and are visible in its project."
     ),
+    "Model output or confidence did not conform to the response contract": (
+        "The model returned invalid extraction JSON or missing/invalid confidence. "
+        "Retry with a clear document and review the configured model's response format."
+    ),
+    "OCR annotation or confidence did not conform to the response contract": (
+        "The OCR model returned invalid structured data or confidence; review its annotation schema."
+    ),
+    "OCR confidence scores were invalid": (
+        "The OCR provider returned invalid confidence metadata; the response was not accepted."
+    ),
 }
 
 

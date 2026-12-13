@@ -173,6 +173,25 @@ Existing virtual environments need the PDF preview extra:
 
 Restart Streamlit after installing the extra.
 
+### Extraction confidence
+
+Every successful structured response adds confidence metadata **outside**
+`data`, so the extracted data still conforms to the requested schema:
+
+- `confidence.score`: the JSON extractor's self-assessed confidence, from 0 to
+  1, with `source: model_self_reported` and `calibrated: false`.
+- `ocr_confidence.score`: the mean provider-reported page confidence across all
+  input pages, with its minimum token score and scored/total page counts.
+- OCR Text returns provider recognition metadata in `confidence` instead,
+  because it does not run JSON extraction.
+
+Each Streamlit output panel displays the applicable scores as percentages.
+Model self-assessment is **not calibrated accuracy or underwriting approval**;
+OCR recognition confidence does not establish that the extracted meaning is
+correct. Missing provider scores show **N/A**, not a fabricated percentage.
+The motor-fleet schema's existing item/overall scores remain deterministic
+**field completeness**, separate from these new model/provider scores.
+
 ### Check the configured API's health
 
 Click **Check API health** in Streamlit's sidebar. It sends an anonymous
@@ -203,6 +222,20 @@ does not switch tenant, API client ID or identity. To test a different identity
 configuration, restart with the appropriate private environment settings.
 Keep this development UI bound to loopback; it is not per-browser authentication.
 
+## Fictional demonstration schedules
+
+The [data](data/) folder contains original, clearly marked synthetic PDFs:
+
+- [Commercial property schedule](data/01_commercial_property_schedule.pdf): five pages, one industrial location with three building items, contents, stock, business interruption, liability, premiums and endorsements.
+- [Commercial motor fleet schedule](data/02_commercial_motor_fleet_schedule.pdf): six pages, 12 vehicles, asset identifiers, garaging, cover limits, excesses and premiums.
+- [Combined property and motor schedule](data/03_combined_property_and_motor_schedule.pdf): six pages, two property locations, six vehicles and a dated midterm endorsement with pro-rata premium arithmetic.
+
+All entities, addresses, identifiers and amounts are fictional. These documents
+provide no insurance cover or legal/tax advice. Use the commercial-property
+schema for the property sample and the motor-fleet schema for the fleet sample.
+The combined document needs a suitable multi-location/combined schema to
+extract all sections; a single-location schema will not capture the whole schedule.
+
 ## Included
 
 | Location | Purpose |
@@ -210,6 +243,7 @@ Keep this development UI bound to loopback; it is not per-browser authentication
 | `api/` | FastAPI OCR, structured extraction, mandatory Foundry project checks and content-free telemetry |
 | `ui/` | Streamlit tester: claims, multi-document extraction, structured OCR and OCR text |
 | `schemas/` | Neutral JSON Schemas; no customer documents |
+| `data/` | Three comprehensive fictional property/vehicle schedule PDFs for testing and demonstrations |
 | `power-platform/source/` | Unmanaged solution XML/XAML/flow JSON: app, tables, forms, views and BPF |
 | `power-platform/scripts/` | Deterministic source-to-ZIP packer and local archive sanitizer |
 | `scripts/` | Opt-in Entra setup, scoped identity permissions, Azure deployment and Podman/Docker tools |
@@ -287,7 +321,8 @@ successful XML/JSON tests do not certify a Dataverse import.
 
 OCR now includes `/tools/ocr_json`, a JSON/base64 adapter for Power Automate's
 text-only HTTP connector. It shares native processing with multipart `/ocr_json`.
-Both return `{success, data, error}`. The flow source is wired to that adapter.
+Both preserve `{success, data, error}` and add confidence metadata outside
+`data`. The flow source is wired to that adapter.
 
 Extraction preserves the OCR-then-schema workflow using Entra-authenticated
 Foundry REST calls. Deployment creates or reuses a project under an
