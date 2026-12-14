@@ -38,6 +38,16 @@ def test_env_defaults_and_resource_reuse_groups(tmp_path):
     parsed = deploy.load_config(write_env(tmp_path, config))
     assert parsed["AZURE_AI_RESOURCE_GROUP"] == "rg-existing"
     assert parsed["AZURE_ACR_RESOURCE_GROUP"] == "rg-intake"
+    assert parsed["API_ENTRA_TENANT_ID"] == config["AZURE_TENANT_ID"]
+
+
+def test_deployment_validates_separate_token_tenant(tmp_path):
+    values = sample_config() | {"API_ENTRA_TENANT_ID": "44444444-4444-4444-8444-444444444444"}
+    parsed = deploy.load_config(write_env(tmp_path, values))
+    assert parsed["API_ENTRA_TENANT_ID"] == values["API_ENTRA_TENANT_ID"]
+    assert parsed["AZURE_TENANT_ID"] == values["AZURE_TENANT_ID"]
+    with pytest.raises(deploy.DeploymentError, match="API_ENTRA_TENANT_ID"):
+        deploy.load_config(write_env(tmp_path, values | {"API_ENTRA_TENANT_ID": "common"}))
 
 
 @pytest.mark.parametrize("key", ["API_KEY", "CLIENT_SECRET", "ACCESS_TOKEN", "PASSWORD"])
@@ -445,13 +455,18 @@ def test_monitoring_reuse_does_not_weaken_authentication_or_change_workspaces(pr
 
 @pytest.mark.parametrize("express", [False, True])
 @pytest.mark.parametrize("existing_app", [False, True])
-def test_deployment_wires_project_and_monitoring_without_printing_telemetry_routing(capsys, express, existing_app):
+@pytest.mark.parametrize("separate_api_tenant", [False, True])
+def test_deployment_wires_project_and_monitoring_without_printing_telemetry_routing(
+    capsys, express, existing_app, separate_api_tenant,
+):
     config = sample_config() | {
         key: "rg-intake" for key in (
             "AZURE_ACR_RESOURCE_GROUP", "AZURE_ENVIRONMENT_RESOURCE_GROUP",
             "AZURE_AI_RESOURCE_GROUP", "AZURE_MONITOR_RESOURCE_GROUP",
         )
     }
+    if separate_api_tenant:
+        config["API_ENTRA_TENANT_ID"] = "44444444-4444-4444-8444-444444444444"
     account, project = foundry_account(), foundry_project()
     account["name"] = config["AZURE_AI_ACCOUNT_NAME"]
     endpoint = project["properties"]["endpoints"]["AI Foundry API"]
@@ -516,6 +531,8 @@ def test_deployment_wires_project_and_monitoring_without_printing_telemetry_rout
     action = "update" if existing_app else "create"
     command = next(call.args for call in az.run.call_args_list if call.args[:2] == ("containerapp", action))
     assert f"AZURE_AI_PROJECT_ENDPOINT={endpoint}" in command
+    assert f"AZURE_TENANT_ID={config['AZURE_TENANT_ID']}" in command
+    assert f"API_ENTRA_TENANT_ID={config.get('API_ENTRA_TENANT_ID', config['AZURE_TENANT_ID'])}" in command
     assert "AZURE_AI_PROJECT_NAME=quote-intake" in command
     assert "APPLICATIONINSIGHTS_CONNECTION_STRING=PRIVATE_ROUTING_IDENTIFIER" in command
     if not existing_app:

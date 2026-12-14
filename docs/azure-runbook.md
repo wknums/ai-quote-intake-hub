@@ -70,6 +70,22 @@ or change CLI extensions automatically.
 An application administrator performs these steps once per environment.
 Do not create a client secret or certificate.
 
+Choose the **API token directory** before registering anything:
+
+- **Same tenant:** leave `API_ENTRA_TENANT_ID` blank or set it equal to
+  `AZURE_TENANT_ID`.
+- **Separate D365 and hosting tenants:** set `API_ENTRA_TENANT_ID` to the D365
+  connection users' home tenant and register the resource API there.
+  Keep `AZURE_TENANT_ID` and the subscription set to the Container Apps/Foundry
+  hosting tenant. `API_ENTRA_CLIENT_ID` identifies the D365-tenant registration.
+  See the [D365 topology steps](power-platform-runbook.md#choose-the-tenant-topology-first).
+
+The API trusts exactly one issuer, never `common` or a wildcard tenant. Its
+hosting-tenant managed identity independently accesses Foundry and monitoring.
+No D365 user needs direct Foundry RBAC. Switching an existing deployment's token
+directory requires an intentional redeployment and reviewing existing callers;
+changing a local environment file alone does not reconfigure a running API.
+
 Choose either [scripted setup (Option A)](#option-a-automate-the-app-registration)
 or [manual portal setup (Option B)](#option-b-manual-app-registration).
 These are alternatives; you do not need to perform both.
@@ -78,7 +94,8 @@ These are alternatives; you do not need to perform both.
 
 Use `scripts.entra_setup` instead of the manual steps below. First use section
 3's file-copy/selection and shell-loading blocks to choose a private `.env_dev`,
-`.env_test` or `.env_prod`. Fill **`AZURE_TENANT_ID`** before loading it;
+`.env_test` or `.env_prod`. Fill **`AZURE_TENANT_ID`** and, for separate
+directories, **`API_ENTRA_TENANT_ID`** before loading it;
 `API_ENTRA_CLIENT_ID` can remain blank for a new registration. No subscription,
 Foundry resources or model settings are required for this step.
 
@@ -93,7 +110,8 @@ Graph permissions or bypass tenant consent policies.
 
 ```powershell
 .\.venv\Scripts\python -m scripts.entra_setup --env-file "$env:ENV_FILE"
-az login --tenant "$env:AZURE_TENANT_ID" --allow-no-subscriptions
+$apiTenant = if ($env:API_ENTRA_TENANT_ID) { $env:API_ENTRA_TENANT_ID } else { $env:AZURE_TENANT_ID }
+az login --tenant "$apiTenant" --allow-no-subscriptions
 if ($LASTEXITCODE -ne 0) { throw "Entra administrator sign-in failed." }
 .\.venv\Scripts\python -m scripts.entra_setup --env-file "$env:ENV_FILE" --apply
 ```
@@ -102,22 +120,23 @@ if ($LASTEXITCODE -ne 0) { throw "Entra administrator sign-in failed." }
 
 ```bash
 ./.venv/Scripts/python -m scripts.entra_setup --env-file "$ENV_FILE"
-az login --tenant "$AZURE_TENANT_ID" --allow-no-subscriptions &&
+apiTenant="${API_ENTRA_TENANT_ID:-$AZURE_TENANT_ID}"
+az login --tenant "$apiTenant" --allow-no-subscriptions &&
 ./.venv/Scripts/python -m scripts.entra_setup --env-file "$ENV_FILE" --apply
 ```
 
 Without `--apply`, the script validates local inputs and prints its plan:
 **no Azure/Graph calls and no file writes**. With `--apply`, it:
 
-- Checks the signed-in tenant and creates/reuses the single-tenant app and its
+- Checks the signed-in **API token tenant** and creates/reuses the single-tenant app and its
   enterprise application.
 - Configures `api://<client-id>`, v2 access tokens, enabled admin-only
   `access_as_user`, enabled `QuoteIntake.Invoke` for Users/Groups and Applications,
   the access-token `idtyp` claim, and Azure CLI preauthorization for that scope.
   The scope is saved and read back first; preauthorization is applied in a
   separate update so Graph can resolve the published permission ID.
-- **Writes `AZURE_TENANT_ID` and the resulting `API_ENTRA_CLIENT_ID` into the
-  chosen environment file**, preserving other settings/comments. It never writes
+- **Writes `API_ENTRA_TENANT_ID` and the resulting `API_ENTRA_CLIENT_ID` into the
+  chosen environment file**, preserving `AZURE_TENANT_ID` and other settings/comments. It never writes
   credentials and refuses the public `.env_example` template.
 
 On Windows, the helpers invoke Azure CLI through its installation's isolated
@@ -175,10 +194,12 @@ existing scope/role IDs; do not delete the registration to restart setup.
 
 ### Option B: manual app registration
 
-1. Entra admin center -> **App registrations -> New registration**.
+1. Switch Entra admin center to the **API token directory** selected above,
+   then **App registrations -> New registration**.
    Name: **AI Quote Intake API**, supported accounts: this organization only.
    No redirect URI is required for this resource API.
-2. Record **Directory (tenant) ID** and **Application (client) ID** privately.
+2. Record **Directory (tenant) ID** as `API_ENTRA_TENANT_ID` and
+   **Application (client) ID** as `API_ENTRA_CLIENT_ID` privately.
    Create/find its **Enterprise application** in the same tenant.
 3. In the app manifest, set `api.requestedAccessTokenVersion` to **2**.
    In older manifest views this may be named `accessTokenAcceptedVersion`.
@@ -232,7 +253,9 @@ if [ ! -e "$ENV_FILE" ]; then
 fi
 ```
 
-1. Fill subscription, tenant and API application IDs. If using the optional
+1. Fill hosting subscription/`AZURE_TENANT_ID`, API token
+   `API_ENTRA_TENANT_ID` (blank defaults to hosting) and API application IDs.
+   If using the optional
    step 2 script, fill the tenant first and let it save the API client ID;
    complete the subscription and other settings afterwards.
 2. Set the resource group, location, ACR, container environment, container app,
@@ -246,7 +269,9 @@ fi
    `AZURE_AI_RESOURCE_GROUP`, `AZURE_MONITOR_RESOURCE_GROUP`. Blank means the
    main `AZURE_RESOURCE_GROUP`. A project lives under the chosen Foundry account;
    it does not have a separate resource group.
-   Resources must belong to the configured subscription and tenant.
+   Azure resources must belong to the configured subscription and hosting
+   tenant. The API resource app registration may instead belong to the D365
+   token tenant; it is not an Azure subscription resource.
 4. Enter existing **deployment names**, not catalog model names, for
    `MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME` and `MODEL_DEPLOYMENT_NAME`.
    Both must be in the chosen Foundry account and visible through its project.
@@ -529,6 +554,8 @@ For either hosting mode, the script:
 5. Builds the production API image with ACR Tasks and pulls with managed
    identity. No Docker/Podman daemon is required for this cloud build.
 6. Configures HTTPS external ingress to the API, scale 0..2, and the identity.
+   Injects `AZURE_TENANT_ID` for hosting and `API_ENTRA_TENANT_ID` for incoming
+   API JWT validation (defaulting to the hosting tenant).
    Business endpoints remain bearer/role protected. The environment is created
    without a Container Apps platform-log destination: the API SDK exports
    request/dependency telemetry directly to Application Insights, without
@@ -585,6 +612,16 @@ and fill the chosen environment file first. The normal deployment already
 assigns the managed identity's runtime roles; this helper can reapply them
 idempotently and adds the installer's local permissions.
 
+The commands below are the **same-tenant** convenience path. For separate
+tenants, run them with **`--runtime-only`** in the hosting subscription: this
+resolves resources and grants only the API managed identity's five Azure role
+assignments, with no user lookup, Graph calls or API app-role assignment.
+Assign D365 users' API roles with `scripts.entra_setup --user-object-id` in
+`API_ENTRA_TENANT_ID` separately. The helper refuses a combined cross-directory
+grant. A user running the API locally still needs hosting-tenant Foundry roles
+assigned by that tenant's administrator; a user running only Streamlit against
+the hosted API needs only D365-tenant API access.
+
 The operator must already be allowed to assign Azure roles at the listed
 resource scopes, for example **Role Based Access Control Administrator**, and
 to assign the API application role in Entra. These are prerequisites, not
@@ -617,6 +654,10 @@ resources before granting anything, then creates only missing assignments:
 | API managed identity and installer | Foundry User | Chosen Foundry project |
 | API managed identity | Monitoring Metrics Publisher | Chosen Application Insights |
 | Installer | QuoteIntake.Invoke | API enterprise application, not Azure subscription IAM |
+
+With `--runtime-only`, only rows for **API managed identity** apply; no installer
+roles are assigned. Before this step or deployment, sign back into
+`AZURE_TENANT_ID` and select `AZURE_SUBSCRIPTION_ID` after any D365-directory setup.
 
 Role lookups stay scoped to each target resource. The helpers do not combine
 `--all` with `--scope`; Azure CLI rejects that combination.

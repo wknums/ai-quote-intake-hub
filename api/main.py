@@ -1,9 +1,11 @@
 """Launch from repository root: python -m uvicorn api.main:app."""
 
 import logging
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -12,6 +14,7 @@ from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api import services
+from api.quotes import create_mock_quote
 from api.observability import RequestTelemetry, lifespan
 from api.auth import authenticate
 from api.config import ConfigurationError, get_settings
@@ -137,12 +140,55 @@ class ClaimRequest(StrictRequest):
     filename: str = Field(default="claim_image.jpg", min_length=1, max_length=255)
 
 
+class QuoteItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_number: int | None = Field(default=None, ge=1, le=100000)
+    description: str = Field(min_length=1, max_length=500)
+    make_model: str | None = Field(default=None, max_length=500)
+    year: int | None = Field(default=None, ge=1886, le=2100)
+    registration_or_identifier: str | None = Field(default=None, max_length=100)
+    vin_or_serial: str | None = Field(default=None, max_length=100)
+    sum_insured: Decimal = Field(gt=0, decimal_places=2, le=Decimal("100000000000"))
+
+
+class QuoteRequest(StrictRequest):
+    quote_reference: str = Field(min_length=1, max_length=200)
+    insured_name: str = Field(min_length=1, max_length=200)
+    requested_inception_date: str | None = None
+    currency: str
+    items: list[QuoteItem] = Field(min_length=1, max_length=500)
+
+    @field_validator("requested_inception_date")
+    @classmethod
+    def valid_inception_date(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                date.fromisoformat(value)
+            except ValueError as exc:
+                raise ValueError("requested_inception_date must use YYYY-MM-DD") from exc
+        return value
+
+    @field_validator("currency")
+    @classmethod
+    def mock_currency(cls, value: str) -> str:
+        if value != "ZAR":
+            raise ValueError("The mock quote engine currently supports only ZAR")
+        return value
+
+
 def success(result: services.ExtractionResult) -> dict:
     return {
         "success": True, "data": result.data, "error": None,
         "confidence": {"score": result.confidence, "source": "model_self_reported", "calibrated": False},
         "ocr_confidence": result.ocr_confidence,
     }
+
+
+def tool_response(content: dict, request: Request) -> dict | JSONResponse:
+    # Text transport prevents the Entra connector from dropping JSON null fields.
+    if request.headers.get("accept", "").lower() == "text/plain":
+        return JSONResponse(content=content, media_type="text/plain")
+    return content
 
 
 @app.get("/health")
@@ -216,18 +262,25 @@ async def ocr_json(
 
 
 @app.post("/tools/ocr_json")
-async def tool_ocr_json(request: OcrJsonRequest):
+async def tool_ocr_json(request: OcrJsonRequest, http_request: Request):
     target = validate_schema(request.target_schema)
     document = decode_document(request.document_base64, request.filename)
-    return await structured_ocr(document, target)
+    return tool_response(await structured_ocr(document, target), http_request)
 
 
 @app.post("/tools/classify")
-async def tool_classify(request: ClassifyRequest):
-    return success(await services.classify_email(request.email_text))
+async def tool_classify(request: ClassifyRequest, http_request: Request):
+    return tool_response(success(await services.classify_email(request.email_text)), http_request)
 
 
 @app.post("/tools/ocr")
-async def tool_ocr(request: DocumentRequest):
+async def tool_ocr(request: DocumentRequest, http_request: Request):
     content, ext = decode_document(request.document_base64, request.filename)
-    return await services.ocr_text(content, ext)
+    return tool_response(await services.ocr_text(content, ext), http_request)
+
+
+@app.post("/tools/quote")
+async def tool_quote(request: QuoteRequest, http_request: Request):
+    payload = request.model_dump(mode="python")
+    payload["items"] = [item.model_dump(mode="python") for item in request.items]
+    return tool_response({"success": True, "data": create_mock_quote(payload), "error": None}, http_request)

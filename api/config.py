@@ -55,15 +55,24 @@ def hosted() -> bool:
     return value == "true"
 
 
-def create_credential():
+def api_tenant_id() -> str:
+    if os.environ.get("API_ENTRA_TENANT_ID", "").strip():
+        return required_uuid("API_ENTRA_TENANT_ID")
+    return required_uuid("AZURE_TENANT_ID")
+
+
+def create_credential(*, for_api: bool = False):
     """No chained, environment, client-secret, or key credential is used."""
     tenant = required_uuid("AZURE_TENANT_ID")
+    token_tenant = api_tenant_id() if for_api else tenant
     if hosted():
+        if token_tenant != tenant:
+            raise ConfigurationError("A hosting-tenant managed identity cannot call an API in another token tenant")
         client_id = os.environ.get("AZURE_CLIENT_ID", "").strip()
         if client_id and not is_uuid(client_id):
             raise ConfigurationError("AZURE_CLIENT_ID must be a UUID")
         return ManagedIdentityCredential(client_id=client_id or None)
-    return AzureCliCredential(tenant_id=tenant)
+    return AzureCliCredential(tenant_id=token_tenant, process_timeout=60)
 
 
 @dataclass(frozen=True)
@@ -136,7 +145,8 @@ def validate_project_endpoint(endpoint: str, account_endpoint: str, project_name
 
 def get_settings() -> Settings:
     load_environment()
-    tenant = required_uuid("AZURE_TENANT_ID")
+    required_uuid("AZURE_TENANT_ID")
+    tenant = api_tenant_id()
     client = required_uuid("API_ENTRA_CLIENT_ID")
     endpoint = required("MISTRAL_DOCUMENT_AI_ENDPOINT").rstrip("/")
     project_name = required("AZURE_AI_PROJECT_NAME")

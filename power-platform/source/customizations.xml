@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?><ImportExportXml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26094.142" OrganizationSchemaType="Full" CRMServerServiceabilityVersion="9.2.26094.00142">
+<ImportExportXml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26094.142" OrganizationSchemaType="Full" CRMServerServiceabilityVersion="9.2.26094.00142">
   <Entities>
     <Entity>
       <Name LocalizedName="Quote Intake" OriginalName="Quote Intake">qih_QuoteIntake</Name>
@@ -2072,7 +2072,7 @@
                             </row>
                           </rows>
                         </section>
-                        <section name="null_section_5" id="73f6b240-b49e-414d-aee7-12afa739e6bb" IsUserDefined="0" locklevel="0" showlabel="true" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115">
+                        <section name="qih_ocr_quote_review" id="d63cf10d-54c4-4ef4-8e2e-3bba4474a101" IsUserDefined="1" locklevel="0" showlabel="true" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115"><labels><label description="OCR and Quote Review" languagecode="1033"/></labels><rows><row><cell locklevel="0" id="{cf8fb3d0-bd34-4bfe-9e31-c8dd17e8b502}" rowspan="8" colspan="1" auto="false"><labels><label description="Extracted JSON" languagecode="1033"/></labels><control id="qih_extractedjson" classid="{E0DECE4B-6FC8-4A8F-A065-082708572369}" datafieldname="qih_extractedjson" disabled="false"/></cell></row><row><cell locklevel="0" id="{6c1b3fca-dd83-4c50-8d65-8f6bb6d99251}" rowspan="6" colspan="1" auto="false"><labels><label description="Extracted Markdown" languagecode="1033"/></labels><control id="qih_extractedmarkdown" classid="{E0DECE4B-6FC8-4A8F-A065-082708572369}" datafieldname="qih_extractedmarkdown" disabled="false"/></cell></row><row><cell locklevel="0" id="{fdb7e2ae-5f3f-4af4-8550-6d6edb2b4c37}" rowspan="6" colspan="1" auto="false"><labels><label description="Draft Response" languagecode="1033"/></labels><control id="qih_draftresponse" classid="{E0DECE4B-6FC8-4A8F-A065-082708572369}" datafieldname="qih_draftresponse" disabled="false"/></cell></row></rows></section><section name="null_section_5" id="73f6b240-b49e-414d-aee7-12afa739e6bb" IsUserDefined="0" locklevel="0" showlabel="true" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115">
                           <labels>
                             <label description="New Section" languagecode="1033"/>
                           </labels>
@@ -6911,7 +6911,7 @@
       <statecode>0</statecode>
       <statuscode>1</statuscode>
     </connectionreference>
-  <connectionreference connectionreferencelogicalname="qih_http_classifier"><connectionreferencedisplayname>AI Quote Intake Hub classifier (signed-in user)</connectionreferencedisplayname><connectorid>/providers/Microsoft.PowerApps/apis/shared_webcontents</connectorid><iscustomizable>1</iscustomizable><promptingbehavior>0</promptingbehavior><statecode>0</statecode><statuscode>1</statuscode></connectionreference><connectionreference connectionreferencelogicalname="qih_http_api"><connectionreferencedisplayname>AI Quote Intake Hub API (signed-in user)</connectionreferencedisplayname><connectorid>/providers/Microsoft.PowerApps/apis/shared_webcontents</connectorid><iscustomizable>1</iscustomizable><promptingbehavior>0</promptingbehavior><statecode>0</statecode><statuscode>1</statuscode></connectionreference></connectionreferences>
+  <connectionreference connectionreferencelogicalname="qih_http_classifier"><connectionreferencedisplayname>AI Quote Intake Hub classifier (signed-in user)</connectionreferencedisplayname><connectorid>/providers/Microsoft.PowerApps/apis/shared_webcontentsv2</connectorid><iscustomizable>1</iscustomizable><promptingbehavior>0</promptingbehavior><statecode>0</statecode><statuscode>1</statuscode></connectionreference><connectionreference connectionreferencelogicalname="qih_http_api"><connectionreferencedisplayname>AI Quote Intake Hub API (signed-in user)</connectionreferencedisplayname><connectorid>/providers/Microsoft.PowerApps/apis/shared_webcontentsv2</connectorid><iscustomizable>1</iscustomizable><promptingbehavior>0</promptingbehavior><statecode>0</statecode><statuscode>1</statuscode></connectionreference></connectionreferences>
   <Languages>
     <Language>1033</Language>
   </Languages>

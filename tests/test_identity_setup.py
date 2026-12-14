@@ -136,6 +136,20 @@ def test_entra_setup_creates_verifies_and_saves_ids_then_reuses_without_director
     assert all(method == "get" for method, _, _ in directory.calls)
 
 
+def test_entra_setup_uses_api_tenant_without_overwriting_hosting_tenant(tmp_path, monkeypatch):
+    path = environment(tmp_path, {
+        "AZURE_TENANT_ID": SUBSCRIPTION, "API_ENTRA_TENANT_ID": TENANT,
+    })
+    directory = Directory()
+    monkeypatch.setattr(entra_setup, "Azure", lambda _config: directory)
+    monkeypatch.setattr("sys.argv", ["entra_setup", "--env-file", str(path), "--apply"])
+    assert entra_setup.main() == 0
+    values = dotenv_values(path)
+    assert values["AZURE_TENANT_ID"] == SUBSCRIPTION
+    assert values["API_ENTRA_TENANT_ID"] == TENANT
+    assert values["API_ENTRA_CLIENT_ID"] == CLIENT
+
+
 @pytest.mark.parametrize("existing", ["new", "registration", "scope"])
 def test_scope_is_published_before_cli_preauthorization_and_partial_setup_is_reused(existing):
     directory = Directory()
@@ -375,6 +389,18 @@ def test_permissions_preflight_failure_and_stale_identity_leave_grants_and_env_u
         assert assign_permissions.main() == 1
         assert not directory.azure_assignments and not directory.assignments
         assert path.read_bytes() == before
+
+
+def test_split_tenant_permissions_require_runtime_only_and_never_query_foreign_directory():
+    config = permission_config() | {"API_ENTRA_TENANT_ID": SUBSCRIPTION}
+    directory = PermissionDirectory()
+    with pytest.raises(entra_setup.SetupError, match="runtime-only"):
+        assign_permissions.grant(directory, config)
+    assert not directory.calls and not directory.azure_assignments
+    assert assign_permissions.grant(directory, config, runtime_only=True) == MANAGED_CLIENT
+    assert not directory.calls and not directory.assignments
+    assert len(directory.azure_assignments) == 5
+    assert {item["principalId"] for item in directory.azure_assignments} == {MANAGED_PRINCIPAL}
 
 
 def test_azure_transport_supports_directory_only_login_without_subscription():

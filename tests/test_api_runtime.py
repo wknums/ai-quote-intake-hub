@@ -28,7 +28,8 @@ SCHEMA = {
 }
 BUSINESS_PATHS = [
     "/process-claim/upload", "/process-claim/base64", "/process-claim/multi-upload",
-    "/base64", "/multi-upload", "/extract", "/ocr_json", "/tools/ocr_json", "/tools/ocr", "/tools/classify",
+    "/base64", "/multi-upload", "/extract", "/ocr_json", "/tools/ocr_json", "/tools/ocr",
+    "/tools/classify", "/tools/quote",
 ]
 
 
@@ -40,6 +41,7 @@ def signing_key():
 @pytest.fixture
 def runtime(monkeypatch, signing_key):
     monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.delenv("API_ENTRA_TENANT_ID", raising=False)
     for name, value in {
         "AZURE_TENANT_ID": TENANT, "API_ENTRA_CLIENT_ID": CLIENT,
         "MISTRAL_DOCUMENT_AI_ENDPOINT": "https://unit-test.cognitiveservices.azure.com",
@@ -191,6 +193,23 @@ def test_valid_signed_app_and_delegated_tokens(runtime, signing_key, monkeypatch
     }
 
 
+def test_separate_api_tenant_accepts_only_its_issuer(runtime, signing_key, monkeypatch):
+    api_tenant = "55555555-5555-4555-8555-555555555555"
+    monkeypatch.setenv("API_ENTRA_TENANT_ID", api_tenant)
+    async def annotation(*_args):
+        return {"document_annotation": '{"data":{"value":"synthetic"},"confidence":0.9}'}
+    monkeypatch.setattr(services, "_ocr", annotation)
+    assert runtime.post("/tools/ocr_json", json=body(), headers=headers(signing_key)).status_code == 401
+    delegated = {
+        "iss": f"https://login.microsoftonline.com/{api_tenant}/v2.0", "tid": api_tenant,
+        "scp": "access_as_user", "idtyp": "user",
+    }
+    assert runtime.post("/tools/ocr_json", json=body(), headers=headers(signing_key, delegated)).status_code == 200
+    assert runtime.post("/tools/ocr_json", json=body(), headers=headers(
+        signing_key, delegated | {"roles": []},
+    )).status_code == 403
+
+
 def test_signature_and_algorithm_are_verified(runtime, signing_key):
     other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     assert runtime.post("/tools/ocr_json", json=body(), headers=headers(other_key)).status_code == 401
@@ -228,6 +247,95 @@ def test_native_multipart_and_json_adapters_are_equivalent(runtime, signing_key,
     assert calls[0][0] == "/providers/mistral/azure/ocr"
     assert calls[0][1]["model"] == "ocr-deployment"
     assert calls[0][1]["document_annotation_format"]["json_schema"]["schema"]["properties"]["data"] == SCHEMA
+
+
+@pytest.mark.parametrize("accept", ["application/json", "text/plain"])
+def test_power_platform_parser_accepts_current_api_success_envelopes(runtime, signing_key, monkeypatch, accept):
+    from jsonschema import Draft7Validator
+
+    blueprint = json.loads((Path(__file__).resolve().parents[1] / "power-platform/blueprints/http-actions.json").read_bytes())
+    validator = Draft7Validator(blueprint["success_response_schema"])
+    async def post(path, _payload):
+        if path == "/openai/v1/responses":
+            return model_response(json.dumps(CLASSIFICATION | {"line_of_business": None}))
+        return {
+            "document_annotation": {"data": {"value": None, "items": [None, "synthetic"]}, "confidence": 0.9},
+            "pages": [{"markdown": "synthetic"}],
+        }
+    monkeypatch.setattr(services, "_post", post)
+    nullable_schema = {
+        "type": "object", "properties": {
+            "value": {"type": ["string", "null"]},
+            "items": {"type": "array", "items": {"type": ["string", "null"]}},
+        }, "required": ["value", "items"], "additionalProperties": False,
+    }
+    request_headers = headers(signing_key) | {"Accept": accept}
+    for path, payload in (("/tools/classify", {"email_text": "synthetic"}), ("/tools/ocr_json", body(nullable_schema))):
+        response = runtime.post(path, json=payload, headers=request_headers)
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith(accept)
+        validator.validate(response.json())
+        assert response.json()["error"] is None
+        assert response.json()["confidence"] == {"score": 0.9, "source": "model_self_reported", "calibrated": False}
+        if path == "/tools/classify":
+            assert response.json()["data"]["line_of_business"] is None
+            assert response.json()["ocr_confidence"] is None
+        else:
+            assert response.json()["data"] == {"value": None, "items": [None, "synthetic"]}
+            assert response.json()["ocr_confidence"]["minimum_score"] is None
+    valid = response.json()
+    assert not validator.is_valid(valid | {"success": False})
+    assert not validator.is_valid(valid | {"confidence": {"score": 1.1, "source": "model_self_reported", "calibrated": False}})
+    assert not validator.is_valid(valid | {"data": None})
+    text = runtime.post("/tools/ocr", json={"document_base64": ENCODED, "filename": "document.pdf"}, headers=request_headers)
+    assert text.status_code == 200
+    assert text.headers["content-type"].startswith(accept)
+    Draft7Validator(blueprint["ocr_text"]["response_schema"]).validate(text.json())
+    Draft7Validator(blueprint["success_response_schema"]["properties"]["ocr_confidence"]).validate(text.json()["confidence"])
+    assert text.json()["text"] == "synthetic"
+    assert text.json()["confidence"]["minimum_score"] is None
+
+
+@pytest.mark.parametrize("accept", ["application/json", "text/plain"])
+def test_mock_quote_api_is_deterministic_strict_and_preserves_transport(runtime, signing_key, accept):
+    from jsonschema import Draft7Validator
+
+    payload = {
+        "quote_reference": "QI-SYNTHETIC",
+        "insured_name": 'Synthetic <script>alert("x")</script> Fleet',
+        "requested_inception_date": "2027-01-01",
+        "currency": "ZAR",
+        "items": [
+            {"item_number": 1, "description": "Synthetic Van", "make_model": "Van", "year": 2024,
+             "registration_or_identifier": "TEST-001", "vin_or_serial": "TESTVIN", "sum_insured": 100000},
+            {"item_number": 2, "description": "Second Van", "sum_insured": 50000},
+        ],
+    }
+    blueprint = json.loads((Path(__file__).resolve().parents[1] / "power-platform/blueprints/http-actions.json").read_bytes())
+    Draft7Validator(blueprint["quote"]["request_schema"]).validate(payload)
+    response = runtime.post("/tools/quote", json=payload,
+                            headers=headers(signing_key) | {"Accept": accept})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith(accept)
+    result = response.json()
+    Draft7Validator(blueprint["quote"]["success_response_schema"]).validate(result)
+    assert result["data"]["engine"] == "mock"
+    assert result["data"]["item_count"] == 2
+    assert result["data"]["total_sum_insured"] == 150000
+    assert result["data"]["indicative_premium"] == 5250
+    assert "<script>" not in result["data"]["draft_response"]
+    assert "&lt;script&gt;" in result["data"]["draft_response"]
+    assert "TEST-001" in result["data"]["draft_response"]
+    for invalid in (
+        payload | {"currency": "USD"},
+        payload | {"requested_inception_date": "not-a-date"},
+        payload | {"items": []},
+        payload | {"items": [payload["items"][0] | {"sum_insured": 0}]},
+        payload | {"rate_percent": 0},
+    ):
+        rejected = runtime.post("/tools/quote", json=invalid, headers=headers(signing_key))
+        assert rejected.status_code == 422
+        assert rejected.json()["success"] is False
 
 
 @pytest.mark.parametrize("schema", [

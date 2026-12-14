@@ -68,8 +68,17 @@ arbitrary GUID substrings.
 ## Authentication decision
 
 Microsoft's connector reference, checked through Microsoft documentation tools,
-documents `shared_webcontents` **InvokeHttp** with `method`, `url`, `headers`,
+documents `shared_webcontentsv2` **InvokeHttp** with `method`, `url`, `headers`,
 and **string** `body`; the response body is documented as string.
+Live execution returned an already-decoded JSON object with null-valued
+properties omitted, unlike the direct API result. The three `/tools` routes
+therefore support opt-in `Accept: text/plain`: the same validated JSON, OCR data
+and confidence scores travel as text, preserving nested nulls without weakening
+required schemas. Default JSON/Streamlit behavior is unchanged. Flow parsers use
+`json(string(body(...)))` before strict envelope validation.
+The live connector schema and designer Peek code additionally establish that
+serialized Power Automate actions use `request/method`, `request/url`,
+`request/headers` and `request/body` inside `inputs.parameters`, not bare keys.
 It also explicitly excludes binary uploads/multipart binary content.
 The backend therefore adds a JSON/base64 structured OCR adapter instead of
 sending binary multipart through this connector. The delivered flows remain
@@ -88,9 +97,33 @@ No client credential OAuth, API-key action, or credential variable is retained.
 Connection resource URLs, deployment names, queue/mailbox settings and sign-ins
 must be supplied by the receiving administrator.
 
+The API resource registration may be in the D365 users' tenant even when
+Container Apps and Foundry are hosted in another tenant. Optional
+`API_ENTRA_TENANT_ID` selects that single trusted issuer; `AZURE_TENANT_ID`
+continues to select hosting/inference identity. The same-tenant default remains.
+The originating runbooks' hosting-tenant client-credentials bridge is not
+retained. A guest invitation or an HTTPS origin alone does not resolve the
+connector's default-tenant resource limitation.
+Live acceptance found that the preauthorized `shared_webcontents` variant's
+App Service client rejected the custom API with `AADSTS650057`. Source now uses
+the non-preauthorized `shared_webcontentsv2` connector and explicit delegated,
+user-scoped API consent. Its connection was established in the test sandbox;
+that alone does not establish a successful flow run.
+
+Successful responses now carry model self-assessment and provider OCR metadata
+outside `data`. The source validates this envelope before downstream parsing;
+schedule confidence fields remain deterministic completeness. Native
+`/tools/ocr_json` is intentionally distinct from the tester's two-stage
+multipart `/extract` path.
+
+Component identities are preserved. Importing the renamed candidate alongside
+the original solution in the same environment is **not** an isolated installation;
+shared unmanaged components may be updated. Obtain approval/backups or use a
+fresh sandbox before a live import.
+
 References:
 
-- https://learn.microsoft.com/en-us/connectors/webcontents/
+- https://learn.microsoft.com/en-us/connectors/webcontentsv2/
 - https://learn.microsoft.com/en-us/power-apps/developer/data-platform/import-export-solutions
 - https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/build-first-model-driven-app
 
@@ -100,4 +133,9 @@ Local validation can establish JSON/XML well-formedness, reference closure,
 fail-closed flow state, sanitization, and deterministic archive/source equivalence.
 It cannot establish Dataverse import acceptance, connector consent, token claims,
 app publishing, BPF activation, attachment transport, or email delivery.
-No live import, tenant deployment, or email transmission is performed.
+Current live acceptance successfully imported the candidate into a separate
+sandbox and completed a manually triggered no-send classification/native-OCR/
+Dataverse parent-child run with JSON nulls and confidence scores verified.
+Packaged workflows remain draft/OFF and guarded; the app remains unpublished.
+No email was sent. See [validation results and limits](validation.md) for the
+tested scope, transport fixes and remaining mailbox/app/business-gate checks.

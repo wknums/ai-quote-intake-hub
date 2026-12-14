@@ -22,11 +22,29 @@ source for email classification and insurance schedule extraction.
    import the sanitized candidate, configure signed-in connections, validate
    email classification/OCR, publish the model-driven app, and enable only
    the flows you have tested.
+   For the shortest complete path, use the
+   [minimal D365 end-to-end runbook](docs/d365-e2e-minimal.md): shared mailbox,
+   classification/OCR, mock quote API, CSR correction/review, and D365 send.
 4. [Export assessment](docs/solution-export-assessment.md):
    what the original export actually contains, what changed, and what still
    requires target-environment verification.
 
 See [validation results and limits](docs/validation.md) before activation.
+
+### Same-tenant or separate-tenant D365
+
+Both topologies are supported. `AZURE_TENANT_ID` identifies the Azure/Foundry
+hosting directory. Optional `API_ENTRA_TENANT_ID` selects the one directory whose
+tokens the API accepts; blank preserves the same-tenant default. For separate
+tenants, register the resource API in the D365 users' directory and configure
+that registration's `API_ENTRA_CLIENT_ID`; keep Foundry and the container's managed
+identity in the hosting directory. See the [D365 tenant matrix and migration gates](docs/power-platform-runbook.md#choose-the-tenant-topology-first).
+No secret or direct-model connection is needed. Changing the issuer of a running
+API requires an explicit redeployment and a review of existing callers.
+To preserve an existing Streamlit API and sign-in unchanged, use the
+[separate D365 test API procedure](docs/power-platform-runbook.md#preserve-an-existing-streamlit-deployment)
+instead of switching that API's issuer. Both API instances can reuse the same
+approved Foundry resources.
 
 ### Command shells and environment selection
 
@@ -111,10 +129,9 @@ API. Do not start a local API or rebuild/redeploy the container for this test.
    ```powershell
    $env:AZURE_HOSTED = "false"
    $env:API_URL = "https://<deployed-api-hostname>"
-   az login --tenant "$env:AZURE_TENANT_ID"
+   $apiTenant = if ($env:API_ENTRA_TENANT_ID) { $env:API_ENTRA_TENANT_ID } else { $env:AZURE_TENANT_ID }
+   az login --tenant "$apiTenant" --allow-no-subscriptions
    if ($LASTEXITCODE -ne 0) { throw "Azure sign-in failed." }
-   az account set --subscription "$env:AZURE_SUBSCRIPTION_ID"
-   if ($LASTEXITCODE -ne 0) { throw "Subscription selection failed." }
    if ((Invoke-RestMethod -Uri "$env:API_URL/health" -ErrorAction Stop).status -ne "healthy") {
        throw "Deployed API health check failed."
    }
@@ -126,8 +143,8 @@ API. Do not start a local API or rebuild/redeploy the container for this test.
    ```bash
    export AZURE_HOSTED=false
    export API_URL="https://<deployed-api-hostname>"
-   az login --tenant "$AZURE_TENANT_ID" &&
-   az account set --subscription "$AZURE_SUBSCRIPTION_ID" &&
+   apiTenant="${API_ENTRA_TENANT_ID:-$AZURE_TENANT_ID}"
+   az login --tenant "$apiTenant" --allow-no-subscriptions &&
    curl --fail --show-error --silent "$API_URL/health" &&
    ./.venv/Scripts/python -m streamlit run ui/app.py --server.address 127.0.0.1 --server.maxUploadSize 50 --browser.gatherUsageStats false
    ```
@@ -322,7 +339,10 @@ successful XML/JSON tests do not certify a Dataverse import.
 OCR now includes `/tools/ocr_json`, a JSON/base64 adapter for Power Automate's
 text-only HTTP connector. It shares native processing with multipart `/ocr_json`.
 Both preserve `{success, data, error}` and add confidence metadata outside
-`data`. The flow source is wired to that adapter.
+`data`. The flow source is wired to that adapter. Power Automate tool actions
+send `Accept: text/plain` so the connector preserves required null-valued fields,
+then parse the unchanged JSON text with strict schemas. Deploy the updated API
+first; default JSON responses and Streamlit behavior are unchanged.
 
 Extraction preserves the OCR-then-schema workflow using Entra-authenticated
 Foundry REST calls. Deployment creates or reuses a project under an

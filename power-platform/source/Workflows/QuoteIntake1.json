@@ -9,6 +9,15 @@
         "api": {
           "name": "shared_commondataserviceforapps"
         }
+      },
+      "shared_webcontents_api": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "qih_http_api"
+        },
+        "api": {
+          "name": "shared_webcontentsv2"
+        }
       }
     },
     "definition": {
@@ -22,13 +31,6 @@
         "$authentication": {
           "defaultValue": {},
           "type": "SecureObject"
-        },
-        "Demo Rate Percent (qih_DemoRatePercent)": {
-          "defaultValue": "3.5",
-          "type": "String",
-          "metadata": {
-            "schemaName": "qih_DemoRatePercent"
-          }
         }
       },
       "triggers": {
@@ -55,75 +57,446 @@
         }
       },
       "actions": {
-        "List_items": {
-          "runAfter": {
-            "Rebuild_required": [
-              "Succeeded"
-            ]
-          },
-          "type": "OpenApiConnection",
-          "inputs": {
-            "host": {
-              "connectionName": "shared_commondataserviceforapps",
-              "operationId": "ListRecords",
-              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
-            },
-            "parameters": {
-              "entityName": "qih_scheduleitems",
-              "$filter": "_qih_quoteintake_value eq @{triggerOutputs()?['body/qih_quoteintakeid']}",
-              "$orderby": "qih_itemnumber asc"
-            },
-            "authentication": "@parameters('$authentication')"
-          },
-          "runtimeConfiguration": {
-            "secureData": {
-              "properties": [
-                "inputs",
-                "outputs"
-              ]
-            }
-          }
-        },
-        "Initialize_TotalSI": {
-          "runAfter": {
-            "List_items": [
-              "Succeeded"
-            ]
-          },
-          "type": "InitializeVariable",
-          "inputs": {
-            "variables": [
-              {
-                "name": "TotalSI",
-                "type": "float",
-                "value": 0
-              }
-            ]
-          },
-          "runtimeConfiguration": {
-            "secureData": {
-              "properties": [
-                "inputs",
-                "outputs"
-              ]
-            }
-          }
-        },
-        "Apply_to_each": {
-          "runAfter": {
-            "Initialize_TotalSI": [
-              "Succeeded"
-            ]
-          },
-          "type": "Foreach",
-          "foreach": "@outputs('List_items')?['body/value']",
+        "Scope_quote_api": {
+          "type": "Scope",
           "actions": {
-            "Increment_TotalSI": {
+            "List_items": {
               "runAfter": {},
-              "type": "IncrementVariable",
+              "type": "OpenApiConnection",
               "inputs": {
-                "name": "TotalSI",
-                "value": "@float(coalesce(items('Apply_to_each')?['qih_suminsuredzar'], 0))"
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "qih_scheduleitems",
+                  "$filter": "_qih_quoteintake_value eq @{triggerOutputs()?['body/qih_quoteintakeid']}",
+                  "$orderby": "qih_itemnumber asc"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs",
+                    "outputs"
+                  ]
+                }
+              }
+            },
+            "Parse_reviewed_extraction": {
+              "type": "ParseJson",
+              "inputs": {
+                "content": "@coalesce(triggerOutputs()?['body/qih_extractedjson'], '{}')",
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "title": "motor_fleet_schedule",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "x-extraction-confidence": {
+                    "item_field_groups": [
+                      [
+                        "description",
+                        "make_model"
+                      ],
+                      [
+                        "year"
+                      ],
+                      [
+                        "registration_or_identifier",
+                        "vin_or_serial"
+                      ],
+                      [
+                        "sum_insured"
+                      ]
+                    ],
+                    "document_field_groups": [
+                      [
+                        "insured_name"
+                      ],
+                      [
+                        "requested_inception_date"
+                      ],
+                      [
+                        "total_sum_insured"
+                      ],
+                      [
+                        "items"
+                      ]
+                    ],
+                    "item_weight": 0.8,
+                    "document_weight": 0.2
+                  },
+                  "properties": {
+                    "document_type": {
+                      "type": "string",
+                      "const": "motor_fleet_schedule"
+                    },
+                    "insured_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "broker_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "broker_reference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "requested_inception_date": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date"
+                    },
+                    "currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "item_number": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "description": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "make_model": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "year": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "registration_or_identifier": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "vin_or_serial": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "risk_address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "use": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sum_insured": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "confidence": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "item_number",
+                          "description",
+                          "make_model",
+                          "year",
+                          "registration_or_identifier",
+                          "vin_or_serial",
+                          "risk_address",
+                          "use",
+                          "sum_insured",
+                          "confidence"
+                        ]
+                      }
+                    },
+                    "total_sum_insured": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "overall_confidence": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "missing_or_unclear_fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "markdown": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "document_type",
+                    "insured_name",
+                    "broker_name",
+                    "broker_reference",
+                    "requested_inception_date",
+                    "currency",
+                    "items",
+                    "total_sum_insured",
+                    "overall_confidence",
+                    "missing_or_unclear_fields",
+                    "markdown"
+                  ]
+                }
+              },
+              "runAfter": {
+                "List_items": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Select_quote_items": {
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('List_items')?['body/value']",
+                "select": {
+                  "item_number": "@item()?['qih_itemnumber']",
+                  "description": "@item()?['qih_name']",
+                  "make_model": "@item()?['qih_makemodel']",
+                  "year": "@item()?['qih_year']",
+                  "registration_or_identifier": "@item()?['qih_registrationidentifier']",
+                  "vin_or_serial": "@item()?['qih_vinserial']",
+                  "sum_insured": "@item()?['qih_suminsuredzar']"
+                }
+              },
+              "runAfter": {
+                "Parse_reviewed_extraction": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs",
+                    "outputs"
+                  ]
+                }
+              }
+            },
+            "Compose_quote_request": {
+              "type": "Compose",
+              "inputs": {
+                "quote_reference": "@triggerOutputs()?['body/qih_name']",
+                "insured_name": "@coalesce(triggerOutputs()?['body/qih_insuredname'], body('Parse_reviewed_extraction')?['insured_name'])",
+                "requested_inception_date": "@if(empty(coalesce(triggerOutputs()?['body/qih_inceptiondate'], body('Parse_reviewed_extraction')?['requested_inception_date'])), null, formatDateTime(coalesce(triggerOutputs()?['body/qih_inceptiondate'], body('Parse_reviewed_extraction')?['requested_inception_date']), 'yyyy-MM-dd'))",
+                "currency": "@coalesce(body('Parse_reviewed_extraction')?['currency'], 'ZAR')",
+                "items": "@body('Select_quote_items')"
+              },
+              "runAfter": {
+                "Select_quote_items": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "HTTP_Quote": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontentsv2",
+                  "connectionName": "shared_webcontents_api",
+                  "operationId": "InvokeHttp"
+                },
+                "parameters": {
+                  "request/method": "POST",
+                  "request/url": "/tools/quote",
+                  "request/headers": {
+                    "Content-Type": "application/json",
+                    "Accept": "text/plain"
+                  },
+                  "request/body": "@string(outputs('Compose_quote_request'))"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Compose_quote_request": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs",
+                    "outputs"
+                  ]
+                }
+              }
+            },
+            "Validate_quote_response": {
+              "type": "ParseJson",
+              "inputs": {
+                "content": "@json(string(body('HTTP_Quote')))",
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "error"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "quote_reference",
+                        "insured_name",
+                        "currency",
+                        "item_count",
+                        "total_sum_insured",
+                        "rate_percent",
+                        "indicative_premium",
+                        "draft_response",
+                        "engine"
+                      ],
+                      "properties": {
+                        "quote_reference": {
+                          "type": "string"
+                        },
+                        "insured_name": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "ZAR"
+                          ]
+                        },
+                        "item_count": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "total_sum_insured": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "rate_percent": {
+                          "type": "number",
+                          "enum": [
+                            3.5
+                          ]
+                        },
+                        "indicative_premium": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "draft_response": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "engine": {
+                          "type": "string",
+                          "enum": [
+                            "mock"
+                          ]
+                        }
+                      }
+                    },
+                    "error": {
+                      "type": "null"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "HTTP_Quote": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Update_intake_quote": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateOnlyRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "qih_quoteintakes",
+                  "recordId": "@triggerOutputs()?['body/qih_quoteintakeid']",
+                  "item/qih_draftresponse": "@body('Validate_quote_response')?['data']?['draft_response']",
+                  "item/qih_totalsuminsuredzar": "@body('Validate_quote_response')?['data']?['total_sum_insured']",
+                  "item/qih_indicativepremium": "@body('Validate_quote_response')?['data']?['indicative_premium']",
+                  "item/qih_intakestage": 918510003,
+                  "item/qih_reviewreason": "Mock quote generated; CSR review and explicit approval required before send."
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Validate_quote_response": [
+                  "Succeeded"
+                ]
               },
               "runtimeConfiguration": {
                 "secureData": {
@@ -134,94 +507,14 @@
                 }
               }
             }
-          }
-        },
-        "Compose_premium": {
+          },
           "runAfter": {
-            "Apply_to_each": [
+            "Rebuild_required": [
               "Succeeded"
             ]
-          },
-          "type": "Compose",
-          "inputs": "@mul(variables('TotalSI'), div(float(parameters('Demo Rate Percent (qih_DemoRatePercent)')), 100))",
-          "runtimeConfiguration": {
-            "secureData": {
-              "properties": [
-                "inputs",
-                "outputs"
-              ]
-            }
           }
         },
-        "Select_table_rows": {
-          "runAfter": {
-            "Compose_premium": [
-              "Succeeded"
-            ]
-          },
-          "type": "Select",
-          "inputs": {
-            "from": "@outputs('List_items')?['body/value']",
-            "select": {
-              "#": "@item()?['qih_itemnumber']",
-              "Description": "@item()?['qih_name']",
-              "Registration": "@item()?['qih_registrationidentifier']",
-              "Year": "@item()?['qih_year']",
-              "Sum insured": "@concat('R ', formatNumber(float(coalesce(item()?['qih_suminsuredzar'], 0)), 'N0', 'en-ZA'))"
-            }
-          },
-          "runtimeConfiguration": {
-            "secureData": {
-              "properties": [
-                "inputs",
-                "outputs"
-              ]
-            }
-          }
-        },
-        "Create_HTML_table": {
-          "runAfter": {
-            "Select_table_rows": [
-              "Succeeded"
-            ]
-          },
-          "type": "Table",
-          "inputs": {
-            "from": "@body('Select_table_rows')",
-            "format": "HTML"
-          },
-          "runtimeConfiguration": {
-            "secureData": {
-              "properties": [
-                "inputs",
-                "outputs"
-              ]
-            }
-          }
-        },
-        "Compose_draft_email": {
-          "runAfter": {
-            "Create_HTML_table": [
-              "Succeeded"
-            ]
-          },
-          "type": "Compose",
-          "inputs": "<p>Good day,</p><p>Thank you for your quote request for <strong>@{triggerOutputs()?['body/qih_insuredname']}</strong>. Our reference is <strong>@{triggerOutputs()?['body/qih_name']}</strong>.</p><p>We have captured the following items from your schedule:</p>@{replace(body('Create_HTML_table'), '<table>', '<table border=\"1\" cellpadding=\"4\" style=\"border-collapse:collapse\">')}<p>Total sum insured: <strong>R @{formatNumber(variables('TotalSI'), 'N2', 'en-ZA')}</strong><br>Indicative annual premium: <strong>R @{formatNumber(outputs('Compose_premium'), 'N2', 'en-ZA')}</strong></p><p><em>Indicative only and subject to underwriting acceptance. Demo - illustrative rates.</em></p><p>Kind regards,<br>Hub Quotes Team (demo)</p>",
-          "runtimeConfiguration": {
-            "secureData": {
-              "properties": [
-                "inputs",
-                "outputs"
-              ]
-            }
-          }
-        },
-        "Update_intake_quote": {
-          "runAfter": {
-            "Compose_draft_email": [
-              "Succeeded"
-            ]
-          },
+        "Mark_quote_failed": {
           "type": "OpenApiConnection",
           "inputs": {
             "host": {
@@ -232,12 +525,16 @@
             "parameters": {
               "entityName": "qih_quoteintakes",
               "recordId": "@triggerOutputs()?['body/qih_quoteintakeid']",
-              "item/qih_draftresponse": "@outputs('Compose_draft_email')",
-              "item/qih_totalsuminsuredzar": "@variables('TotalSI')",
-              "item/qih_indicativepremium": "@outputs('Compose_premium')",
-              "item/qih_intakestage": 918510003
+              "item/qih_intakestage": 918510001,
+              "item/qih_reviewreason": "Mock quote request failed; review the extracted JSON and schedule items, then submit again."
             },
             "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Scope_quote_api": [
+              "Failed",
+              "TimedOut"
+            ]
           },
           "runtimeConfiguration": {
             "secureData": {

@@ -78,7 +78,7 @@ def validate_api_url(value: str) -> str:
 def auth_headers() -> dict[str, str]:
     load_environment()
     client_id = required_uuid("API_ENTRA_CLIENT_ID")
-    with create_credential() as credential:
+    with create_credential(for_api=True) as credential:
         token = credential.get_token(f"api://{client_id}/.default")
     if not token.token:
         raise ConfigurationError("Azure identity returned no API token")

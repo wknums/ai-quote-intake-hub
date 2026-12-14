@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -98,7 +99,8 @@ class PowerPlatformSourceTests(unittest.TestCase):
                 if not isinstance(inputs, dict):
                     continue
                 self.assertFalse(isinstance(inputs.get("authentication"), dict))
-                headers = inputs.get("headers", inputs.get("parameters", {}).get("headers", {}))
+                parameters = inputs.get("parameters", {})
+                headers = inputs.get("headers", parameters.get("request/headers", parameters.get("headers", {})))
                 self.assertFalse(any(k.lower() in ("authorization", "api-key", "x-api-key") for k in headers))
         self.assertFalse(self.custom.findall(".//AppModuleRoleMaps"))
 
@@ -110,20 +112,25 @@ class PowerPlatformSourceTests(unittest.TestCase):
             if name not in allowed:
                 self.assertFalse(env.findtext("defaultvalue"))
         for flow in self.flows:
-            for parameter in flow["properties"]["definition"]["parameters"].values():
+            definition = flow["properties"]["definition"]
+            used_parameters = {
+                name for value in all_values({"actions": definition["actions"], "triggers": definition["triggers"]})
+                if isinstance(value, str) for name in re.findall(r"parameters\('([^']+)'\)", value)
+            }
+            for parameter_name, parameter in definition["parameters"].items():
                 name = parameter.get("metadata", {}).get("schemaName")
                 if name and name not in allowed:
                     self.assertFalse(parameter.get("defaultValue"))
                 if name:
                     self.assertIn(name, self.env)
+                    self.assertIn(parameter_name, used_parameters, "Do not bind unused blank environment values")
             for trigger in flow["properties"]["definition"]["triggers"].values():
                 self.assertNotIn("subscriptionRequest/name", trigger.get("inputs", {}).get("parameters", {}))
         publisher = self.solution.find("SolutionManifest/Publisher")
         self.assertEqual(publisher.findtext("CustomizationPrefix"), "qih")
         for tag in ("EMailAddress", "SupportingWebsiteUrl"):
             self.assertFalse(publisher.findtext(tag))
-        self.assertFalse(any(n.text for a in publisher.findall(".//Address")
-                             for n in a if n.tag != "AddressNumber"))
+        self.assertFalse(publisher.findall("Addresses"), "Omit private addresses rather than blanking required numeric fields")
 
     def test_connection_reference_closure(self):
         refs = {
@@ -131,7 +138,8 @@ class PowerPlatformSourceTests(unittest.TestCase):
             for r in self.custom.findall("connectionreferences/connectionreference")
         }
         self.assertEqual(len(refs), 5)
-        self.assertTrue(refs["qih_http_api"].endswith("/shared_webcontents"))
+        self.assertTrue(refs["qih_http_api"].endswith("/shared_webcontentsv2"))
+        self.assertEqual(refs["qih_http_classifier"], refs["qih_http_api"])
         for flow in self.flows:
             references = flow["properties"]["connectionReferences"]
             for ref in references.values():
@@ -228,27 +236,36 @@ class PowerPlatformSourceTests(unittest.TestCase):
         classifier = actions["HTTP_Classify"]
         self.assertEqual(classifier["inputs"]["host"]["operationId"], "InvokeHttp")
         self.assertEqual(classifier["inputs"]["host"]["connectionName"], "shared_webcontents_api")
-        self.assertEqual(classifier["inputs"]["parameters"]["url"], "/tools/classify")
+        self.assertEqual(classifier["inputs"]["parameters"]["request/url"], "/tools/classify")
+        self.assertEqual(classifier["inputs"]["parameters"]["request/method"], "POST")
+        self.assertNotIn("method", classifier["inputs"]["parameters"])
         self.assertEqual(actions["Compose_classifier_request"]["inputs"], {
             "email_text": "@outputs('Compose_user_prompt')",
         })
-        self.assertEqual(actions["Parse_classification"]["inputs"]["content"], "@json(body('HTTP_Classify'))?['data']")
-        self.assertEqual(actions["Parse_classification"]["runAfter"], {"HTTP_Classify": ["Succeeded"]})
+        self.assertEqual(actions["Parse_classification"]["inputs"]["content"], "@body('Validate_classifier_response')?['data']")
+        self.assertEqual(actions["Parse_classification"]["runAfter"], {"Validate_classifier_response": ["Succeeded"]})
+        self.assertEqual(actions["Validate_classifier_response"]["runAfter"], {"HTTP_Classify": ["Succeeded"]})
+        self.assertEqual(actions["Validate_classifier_response"]["inputs"]["content"], "@json(string(body('HTTP_Classify')))")
         self.assertNotIn("shared_webcontents_classifier", intake["properties"]["connectionReferences"])
-        self.assertTrue(classifier["inputs"]["parameters"]["body"].startswith("@string("))
+        self.assertTrue(classifier["inputs"]["parameters"]["request/body"].startswith("@string("))
         ocr = dict(PACKER.walk_actions(actions))["HTTP_OCR"]
         self.assertEqual(ocr["type"], "ParseJson")
-        self.assertEqual(ocr["inputs"]["content"], "@json(body('Invoke_structured_OCR'))")
+        self.assertEqual(ocr["inputs"]["content"], "@json(string(body('Invoke_structured_OCR')))")
         all_actions = dict(PACKER.walk_actions(actions))
         invoke = all_actions["Invoke_structured_OCR"]
         self.assertEqual(invoke["inputs"]["host"]["connectionName"], "shared_webcontents_api")
-        self.assertEqual(invoke["inputs"]["parameters"]["url"], "/tools/ocr_json")
+        self.assertEqual(invoke["inputs"]["parameters"]["request/url"], "/tools/ocr_json")
         self.assertEqual(ocr["runAfter"], {"Invoke_structured_OCR": ["Succeeded"]})
         self.assertEqual(invoke["runAfter"], {"Compose_structured_ocr_request": ["Succeeded"]})
         compose = all_actions["Compose_structured_ocr_request"]
         self.assertEqual(compose["runAfter"], {"Compose_target_schema": ["Succeeded"]})
         self.assertEqual(compose["inputs"]["document_base64"], "@first(body('Filter_schedule_attachments'))?['body']")
         blueprint = json.loads((PACKAGE / "blueprints/http-actions.json").read_bytes())
+        for action in (classifier, invoke, blueprint["ocr_text"]["invoke_action"]):
+            self.assertEqual(action["inputs"]["parameters"]["request/headers"],
+                             {"Content-Type": "application/json", "Accept": "text/plain"})
+        self.assertEqual(actions["Validate_classifier_response"]["inputs"]["schema"], blueprint["success_response_schema"])
+        self.assertEqual(ocr["inputs"]["schema"], blueprint["success_response_schema"])
         self.assertEqual(blueprint["classifier"]["classification_schema"],
                          json.loads((ROOT / "schemas/email-classification.json").read_bytes()))
         structured = blueprint["structured_ocr"]
@@ -257,12 +274,98 @@ class PowerPlatformSourceTests(unittest.TestCase):
         self.assertEqual(wrapper["path"], "/tools/ocr_json")
         self.assertEqual(set(wrapper["request_schema"]["required"]), {"document_base64", "filename", "schema"})
 
+    def test_quote_generation_calls_protected_mock_api_and_returns_to_review(self):
+        quote_flow = next(f for f in self.flows if "Scope_quote_api" in f["properties"]["definition"]["actions"])
+        actions = dict(PACKER.walk_actions(quote_flow["properties"]["definition"]["actions"]))
+        scope = quote_flow["properties"]["definition"]["actions"]["Scope_quote_api"]
+        self.assertEqual(scope["runAfter"], {PACKER.GUARD: ["Succeeded"]})
+        self.assertNotIn("Compose_premium", actions)
+        http = actions["HTTP_Quote"]
+        self.assertEqual(http["inputs"]["host"]["operationId"], "InvokeHttp")
+        self.assertEqual(http["inputs"]["parameters"]["request/url"], "/tools/quote")
+        self.assertEqual(http["inputs"]["parameters"]["request/headers"],
+                         {"Content-Type": "application/json", "Accept": "text/plain"})
+        self.assertEqual(actions["Validate_quote_response"]["inputs"]["content"],
+                         "@json(string(body('HTTP_Quote')))")
+        update = actions["Update_intake_quote"]
+        self.assertEqual(update["inputs"]["parameters"]["item/qih_intakestage"], 918510003)
+        self.assertEqual(update["inputs"]["parameters"]["item/qih_indicativepremium"],
+                         "@body('Validate_quote_response')?['data']?['indicative_premium']")
+        failure = actions["Mark_quote_failed"]
+        self.assertEqual(failure["inputs"]["parameters"]["item/qih_intakestage"], 918510001)
+        refs = quote_flow["properties"]["connectionReferences"]
+        self.assertEqual(refs["shared_webcontents_api"]["api"]["name"], "shared_webcontentsv2")
+
+    def test_shared_mailbox_bindings_and_send_gate_are_complete(self):
+        intake = next(f for f in self.flows if "HTTP_Classify" in f["properties"]["definition"]["actions"])
+        send = next(f for f in self.flows if "Is_send_ready" in f["properties"]["definition"]["actions"])
+        intake_definition = intake["properties"]["definition"]
+        send_definition = send["properties"]["definition"]
+        mailbox = "Quotes Mailbox (qih_QuotesMailbox)"
+        self.assertIn(mailbox, intake_definition["parameters"])
+        self.assertIn(mailbox, send_definition["parameters"])
+        trigger_filter = next(iter(intake_definition["triggers"].values()))["inputs"]["parameters"][
+            "subscriptionRequest/filterexpression"
+        ]
+        self.assertIn(f"parameters('{mailbox}')", trigger_filter)
+        self.assertIn("contains(torecipients", trigger_filter)
+        gate = send_definition["actions"]["Is_send_ready"]
+        self.assertIn("not(empty(triggerOutputs()?['body/qih_draftresponse']))",
+                      gate["expression"]["equals"][0])
+        self.assertIn("empty(triggerOutputs()?['body/qih_quotesenton'])",
+                      gate["expression"]["equals"][0])
+        queue = dict(PACKER.walk_actions(gate["actions"]))["List_queue"]
+        self.assertIn(f"parameters('{mailbox}')", queue["inputs"]["parameters"]["$filter"])
+        self.assertEqual(gate["else"]["actions"]["Reject_incomplete_send"]["inputs"]["parameters"][
+            "item/qih_intakestage"
+        ], 918510001)
+        actions = dict(PACKER.walk_actions(intake["properties"]["definition"]["actions"]))
+        low_confidence = actions["Filter_low_confidence_items"]
+        self.assertIn("qih_ConfidenceThreshold", low_confidence["inputs"]["where"])
+        self.assertIn("length(body('Filter_low_confidence_items'))",
+                      actions["Is_high_confidence"]["expression"]["equals"][0])
+        self.assertIn("qih_ConfidenceThreshold",
+                      actions["Create_schedule_item"]["inputs"]["parameters"]["item/qih_lowconfidence"])
+
+    def test_review_form_exposes_editable_extraction_and_draft_fields(self):
+        controls = {
+            node.attrib["datafieldname"]
+            for node in self.custom.findall(".//control")
+            if node.attrib.get("datafieldname")
+        }
+        self.assertTrue({
+            "qih_extractedjson", "qih_extractedmarkdown", "qih_draftresponse"
+        }.issubset(controls))
+
     def test_extraction_schema_matches_environment_variable(self):
         schema = json.loads(self.env["qih_MotorFleetScheduleSchema"].findtext("defaultvalue"))
         self.assertEqual(schema, json.loads((PACKAGE / "schemas/motor-fleet-schedule.schema.json").read_bytes()))
         self.assertEqual(schema, json.loads((ROOT / "schemas/motor-fleet-schedule.json").read_bytes()))
         self.assertEqual(schema["properties"]["overall_confidence"]["maximum"], 1)
         self.assertIn("items", schema["required"])
+
+    def test_http_action_regeneration_is_idempotent_and_preserves_privacy(self):
+        intake = next(f for f in self.flows if "HTTP_Classify" in f["properties"]["definition"]["actions"])
+        regenerated = deepcopy(intake)
+        PACKER.wire_http_actions(regenerated)
+        PACKER.wire_http_actions(regenerated)
+        self.assertEqual(regenerated, intake)
+        for name, action in PACKER.walk_actions(regenerated["properties"]["definition"]["actions"]):
+            if name in {"Validate_classifier_response", "Compose_structured_ocr_request", "Invoke_structured_OCR"}:
+                expected = {"inputs", "outputs"} if action["type"] == "OpenApiConnection" else {"inputs"}
+                self.assertEqual(set(action["runtimeConfiguration"]["secureData"]["properties"]), expected)
+
+    def test_run_history_privacy_uses_supported_action_settings(self):
+        for flow in self.flows:
+            for name, action in PACKER.walk_actions(flow["properties"]["definition"]["actions"]):
+                with self.subTest(action=name, kind=action["type"]):
+                    privacy = action.get("runtimeConfiguration", {}).get("secureData")
+                    if action["type"] in {"Compose", "ParseJson", "Wait"}:
+                        self.assertEqual(privacy, {"properties": ["inputs"]})
+                    elif action["type"] in {"OpenApiConnection", "Select", "Query", "Table"}:
+                        self.assertEqual(set(privacy["properties"]), {"inputs", "outputs"})
+                    else:
+                        self.assertIsNone(privacy)
 
     def test_xaml_namespace_prefixes_are_preserved(self):
         for path in SOURCE.rglob("*.xaml"):
@@ -272,6 +375,17 @@ class PowerPlatformSourceTests(unittest.TestCase):
             used = set(re.findall(r"(?:[=\"{ (])([A-Za-z_][\w.-]*):[A-Za-z_]", data))
             # URI schemes and namespace declarations are not type prefixes.
             self.assertTrue((used - {"http", "https", "namespace", "clr-namespace", "xmlns"}).issubset(declared))
+
+    def test_xml_serialization_preserves_document_declaration_presence(self):
+        for prefix in (b"", b'<?xml version="1.0" encoding="utf-8"?>'):
+            with self.subTest(declaration=bool(prefix)):
+                doc = PACKER.expatbuilder.parseString(
+                    prefix + b'<ImportExportXml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><SolutionManifest/></ImportExportXml>',
+                    namespaces=False,
+                )
+                serialized = PACKER.xml_bytes(doc)
+                self.assertEqual(serialized.startswith(b"<?xml"), bool(prefix))
+                self.assertEqual(ET.fromstring(serialized).tag, "ImportExportXml")
 
     def test_pack_is_deterministic_and_matches_source_exactly(self):
         with tempfile.TemporaryDirectory() as temp:

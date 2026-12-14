@@ -25,19 +25,24 @@ def read_resource(az: Azure, resource_id: str, *, api_version: str | None = None
     return result
 
 
-def grant(az: Azure, config: dict[str, str]) -> str:
+def grant(az: Azure, config: dict[str, str], *, runtime_only: bool = False) -> str:
+    tenant = guid(config["AZURE_TENANT_ID"], "AZURE_TENANT_ID")
+    api_tenant = guid(config.get("API_ENTRA_TENANT_ID") or tenant, "API_ENTRA_TENANT_ID")
+    if api_tenant != tenant and not runtime_only:
+        raise SetupError("Separate tenants require --runtime-only here; assign API roles with scripts.entra_setup in the API tenant")
     check_tenant(az, guid(config["AZURE_TENANT_ID"], "AZURE_TENANT_ID"))
-    user_id = guid(az.run("ad", "signed-in-user", "show", "--query", "id"), "Signed-in installer user ID")
-    app = find_application(az, config["API_ENTRA_CLIENT_ID"], "")
-    if app is None:
-        raise SetupError("API registration is missing; complete Azure runbook step 2 first")
-    changes, role_id = application_patch(app)
-    if changes:
-        raise SetupError("API registration is incomplete; run scripts.entra_setup or finish step 2 first")
-    principal = find_service_principal(az, config["API_ENTRA_CLIENT_ID"])
-    if principal is None:
-        raise SetupError("API enterprise application is missing; run scripts.entra_setup first")
-    api_principal_id = guid(principal.get("id"), "API enterprise application ID")
+    if not runtime_only:
+        user_id = guid(az.run("ad", "signed-in-user", "show", "--query", "id"), "Signed-in installer user ID")
+        app = find_application(az, config["API_ENTRA_CLIENT_ID"], "")
+        if app is None:
+            raise SetupError("API registration is missing; complete Azure runbook step 2 first")
+        changes, role_id = application_patch(app)
+        if changes:
+            raise SetupError("API registration is incomplete; run scripts.entra_setup or finish step 2 first")
+        principal = find_service_principal(az, config["API_ENTRA_CLIENT_ID"])
+        if principal is None:
+            raise SetupError("API enterprise application is missing; run scripts.entra_setup first")
+        api_principal_id = guid(principal.get("id"), "API enterprise application ID")
 
     base = f"/subscriptions/{config['AZURE_SUBSCRIPTION_ID']}/resourceGroups/"
     identity_id = (
@@ -68,12 +73,14 @@ def grant(az: Azure, config: dict[str, str]) -> str:
         raise SetupError("Application Insights must disable local authentication before reuse")
 
     # Resolve and validate every target before granting anything.
-    assign_api_role(az, api_principal_id, role_id, [user_id])
+    if not runtime_only:
+        assign_api_role(az, api_principal_id, role_id, [user_id])
     for scope, role in runtime_role_scopes(acr_id, account_id, project_id, insights_id):
         ensure_role(az, managed_principal_id, scope, role)
-    for scope, role in inference_role_scopes(account_id, project_id):
-        ensure_role(az, user_id, scope, role, principal_type="User")
-    print(f"Assigned {INVOKE_ROLE} and local inference roles to the signed-in installer.")
+    if not runtime_only:
+        for scope, role in inference_role_scopes(account_id, project_id):
+            ensure_role(az, user_id, scope, role, principal_type="User")
+        print(f"Assigned {INVOKE_ROLE} and local inference roles to the signed-in installer.")
     print("Assigned image-pull, inference, project and telemetry ingestion roles to the API managed identity.")
     return client_id
 
@@ -82,6 +89,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env-file", type=Path, required=True)
     parser.add_argument("--apply", action="store_true", help="Grant narrowly scoped roles and save AZURE_CLIENT_ID into the env file")
+    parser.add_argument("--runtime-only", action="store_true", help="Grant only managed-identity Azure roles; no user or API directory grants")
     args = parser.parse_args()
     try:
         if args.env_file.name == ".env_example":
@@ -89,11 +97,16 @@ def main() -> int:
         config = load_config(args.env_file)
         if not args.apply:
             print("Configuration valid. No Azure/Graph calls or file changes made.")
-            print("With --apply: resolve existing resources and the signed-in human installer;")
-            print("grant runtime identity roles, local Foundry inference roles and the installer's API Invoke role.")
+            if args.runtime_only:
+                print("With --apply: resolve existing resources and grant only API managed-identity runtime roles.")
+            else:
+                print("With --apply: resolve existing resources and the signed-in human installer;")
+                print("grant runtime identity roles, local Foundry inference roles and the installer's API Invoke role.")
+                if config["API_ENTRA_TENANT_ID"].lower() != config["AZURE_TENANT_ID"].lower():
+                    raise SetupError("Separate tenants require --runtime-only; API directory grants are a separate step")
             print("Save the resolved managed identity client ID into AZURE_CLIENT_ID. No resources are created.")
             return 0
-        client_id = grant(Azure(config), config)
+        client_id = grant(Azure(config), config, runtime_only=args.runtime_only)
         save_environment(args.env_file, {"AZURE_CLIENT_ID": client_id})
         print("Saved AZURE_CLIENT_ID into the chosen env file; reload it. Keep AZURE_HOSTED=false for local execution.")
         print("RBAC propagation and fresh sign-in/token acquisition may be needed before synthetic tests.")

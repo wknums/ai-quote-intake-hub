@@ -23,7 +23,7 @@ not prove target import/publish success. Read
    consent, an Azure role-assignment administrator for the API's Foundry access, and an
    Exchange/Dynamics administrator for the test queue/mailbox.
 4. Confirm DLP policies permit Dataverse, Content Conversion and
-   `shared_webcontents` in the same business-data group. Confirm regional/cloud
+   `shared_webcontentsv2` in the same business-data group. Confirm regional/cloud
    availability, network reachability, retention, and document-data residency.
 5. Have the backend owner deploy and protect the API separately. All tool/upload
    routes require authentication; `/health` and its `/` alias are anonymous. Health success
@@ -58,6 +58,11 @@ not prove target import/publish success. Read
 2. This ZIP is a **candidate unmanaged import**, not certified by local tests.
    Source is classic solution XML, so do not feed it to `pac solution pack` as
    though it were a PAC folder. The supplied packer uses the correct archive root.
+   Preserve the source members' XML declaration presence when regenerating:
+   adding a declaration to an originally declaration-free solution manifest can
+   make metadata processing fail with a wrong-node-type error before mapping.
+   The sanitizer also omits optional publisher addresses entirely: blanking
+   numeric address codes produces invalid manifest input, not a safe placeholder.
 3. Open `make.powerapps.com`, select the sandbox at the top right, choose
    **Solutions → Import solution**, and select the generated ZIP.
    Check publisher `qihpublisher`, prefix `qih`, and unmanaged status.
@@ -87,7 +92,92 @@ not prove target import/publish success. Read
 
 ## 3. Configure delegated authentication and connections
 
-1. In Entra, use the backend API's receiving-environment app registration.
+### Choose the tenant topology first
+
+The API's **token issuer** is independent of where its container and Foundry
+resources run. Use one of these supported configurations:
+
+| Setting / object | Same tenant | Separate tenants |
+|---|---|---|
+| D365, Dataverse, connection user's home directory | Shared tenant | D365 tenant |
+| API resource app registration, scope, user app role and connector consent | Shared tenant | **D365 tenant** |
+| `API_ENTRA_TENANT_ID` | Blank (defaults to hosting tenant), or shared tenant ID | D365 tenant ID |
+| `API_ENTRA_CLIENT_ID` | Shared-tenant API registration | D365-tenant API registration |
+| `AZURE_TENANT_ID`, subscription, Container Apps, managed identity, Foundry, monitoring | Shared tenant | **Hosting/Foundry tenant**, unchanged |
+| HTTP Base Resource URL | Deployed API HTTPS origin | API HTTPS origin in hosting tenant |
+
+These settings live in the private Azure environment file and deployed API,
+**not** in Dataverse environment variables. A single API instance trusts exactly
+one configured issuer; this is not a multitenant application or a list of trusted
+tenants. Moving its issuer changes which callers can use it. Review other
+consumers first; use a separate API deployment if both issuers must coexist.
+
+For **same tenant**, complete the [Azure registration steps](azure-runbook.md#2-register-the-api-in-microsoft-entra)
+in that tenant and continue below.
+
+For **separate tenants**:
+
+1. Keep `AZURE_TENANT_ID` set to the hosting/Foundry directory. Set
+   `API_ENTRA_TENANT_ID` privately to the D365 users' directory. Create or reuse
+   a compatible **single-tenant resource API registration in the D365 tenant**;
+   this is not a client-credentials app and requires no secret. Its client ID
+   becomes `API_ENTRA_CLIENT_ID`. Do not reuse the hosting-tenant client ID just
+   because its display name matches.
+2. The D365-directory administrator performs Azure runbook step 2 there,
+   including scope, user role assignments and connector consent. The
+   `scripts.entra_setup` helper uses `API_ENTRA_TENANT_ID`, preserving the
+   hosting tenant. Sign into that directory with `--allow-no-subscriptions`;
+   subscription access there is not required.
+3. Reload the private configuration. The hosting administrator signs back into
+   `AZURE_TENANT_ID`, selects `AZURE_SUBSCRIPTION_ID`, previews deployment, then
+   deliberately deploys the updated API with `--apply --update-existing-app`.
+   Include `--express` only for an existing Express deployment. Deployment
+   injects both tenant settings. Merely editing the local file or changing the
+   connector does **not** change an already running API's issuer.
+4. Runtime Foundry/monitoring/image-pull roles remain in the hosting tenant;
+   use `scripts.assign_permissions --runtime-only` there if needed. Assign
+   the connection user's API role separately in the D365 directory, never
+   using the hosting tenant's user/object IDs. No D365 user needs direct
+   Foundry roles, and no managed identity is transferred between directories.
+5. Review both organizations' DLP, tenant isolation, conditional access,
+   networking and residency policies. Do not bypass a denied connection.
+   The connector's documented `common` sign-in supports resources in the
+   **connection user's home tenant**; a guest invitation alone does not make
+   a hosting-tenant API registration usable by a D365-native connection user.
+   The D365-tenant resource registration above avoids that mismatch.
+6. Prove a D365-issued delegated token succeeds and a hosting-tenant-issued
+   token is rejected. The backend still obtains its own hosting-tenant
+   managed-identity tokens for project registry checks and model inference.
+   Token audience is the API registration, **not** the Foundry service.
+
+#### Preserve an existing Streamlit deployment
+
+Prefer a **second API instance** when the current Streamlit API must keep its
+hosting-tenant sign-in. Copy the existing private environment file to a separate
+ignored `.env_d365_test`, set its D365 token tenant/client ID, give
+`AZURE_CONTAINERAPP_NAME` a new, unused name, and clear `API_URL` until deployment.
+Keep the existing account/project, model names, registry, managed identity and
+container environment when approved for sharing. Review additional API/build
+usage and permissions. Deploy the new instance **without**
+`--update-existing-app`; it must fail rather than overwrite any existing app.
+Use `--express` only when reusing an Express environment.
+
+Leave the original configuration file, API URL, issuer and running Streamlit
+session unchanged. Map the D365 HTTP connection to the **new** API origin and
+D365-tenant Application ID URI. Local Streamlit can separately test the new
+origin when launched with the new private file and D365 sign-in; do not switch
+the original session's API URL without also changing its token configuration.
+Verify both instances with their respective identities, plus negative
+wrong-issuer/wrong-audience tests. They may share Foundry resources without
+sharing inbound token audiences.
+
+The originating demonstration used a hosting-tenant service principal with
+client credentials for direct model access. Do not restore its secret variables,
+direct model calls, exported connections or alternate-key fallback.
+
+### Configure the selected directory and connection
+
+1. In Entra, use the API resource registration in the token tenant selected above.
    Under **Expose an API**, set its Application ID URI and expose delegated
    scope **`access_as_user`** with admin consent where required.
    Under **App roles**, define **`QuoteIntake.Invoke`**, allowed member type
@@ -96,13 +186,19 @@ not prove target import/publish success. Read
 2. The API must validate issuer, audience, expiry and the delegated `scp`
    containing `access_as_user`. It must also enforce that connection user's
    `QuoteIntake.Invoke` assignment. Verify the received token's role claims for
-   this delegated flow; if the identity configuration does not emit them, the
-   backend owner must implement a supported assignment check. Do not turn off
-   role checks or accept app-only tokens as a shortcut.
+   this delegated flow; if the identity configuration does not emit them,
+   stop and correct the registration/assignment with the backend owner. The
+   current API requires the role claim; it has no directory-lookup fallback.
+   Do not turn off role checks. The API separately supports authorized app-only
+   callers, but this connector must use a delegated user token.
 3. In Power Automate **Connections → New connection**, choose the approved
-   **HTTP with Microsoft Entra ID (preauthorized)** connector whose internal API is
-   **`shared_webcontents`**, and **Log in with Microsoft Entra ID (EntraAuth)**.
-   Do not choose gateway, certificate, deprecated default, ordinary HTTP
+   **HTTP With Microsoft Entra ID** connector whose internal API is
+   **`shared_webcontentsv2`**, and **Connect directly (cloud-services)**.
+   Do **not** choose **HTTP with Microsoft Entra ID (preauthorized)** /
+   `shared_webcontents`: its first-party App Service client rejected this custom
+   API resource with `AADSTS650057` during live testing. The v2 connector supports
+   explicit delegated grants to the custom API. Do not choose gateway,
+   certificate, ordinary HTTP
    client-credentials authentication, or an API-key custom connector.
 4. Create one signed-in-user connection for both classification and OCR:
 
@@ -117,10 +213,15 @@ not prove target import/publish success. Read
    solution reference remains unused for import compatibility.
 5. Have the administrator follow Microsoft's **Authorize the connector to act
    on behalf of a signed-in user** instructions on the connector reference.
-   Its documented admin-consent helper can select a custom API and
-   `access_as_user`; grant only required delegated permissions to the actual
-   connector enterprise application shown in your tenant. Stop if the selected
-   connector cannot consent to the API. Do not guess its first-party application ID.
+   Use the [v2 connector reference](https://learn.microsoft.com/en-us/connectors/webcontentsv2/)
+   and its linked Microsoft consent helper to verify the current connector
+   application, then select the custom API and **only `access_as_user`**.
+   Prefer a `Principal` grant restricted to the designated test connection user,
+   not `AllPrincipals`. The helper may create the Microsoft connector enterprise
+   application if absent; obtain administrator approval first. Preserve existing
+   unrelated grants/scopes. Do not blindly run installation, execution-policy
+   changes or broad Graph grants from an example helper. Never guess its
+   first-party application ID or add secrets to the API resource registration.
 6. Assign Foundry project/account inference roles to the **API runtime identity**
    (or API developer for local execution), following Azure setup. The connection
    user needs API scope/role assignment, not direct Foundry model access.
@@ -151,10 +252,17 @@ not prove target import/publish success. Read
    | `qih_ClassifierEndpoint` | Legacy, unused; leave blank. Classification always uses API `/tools/classify` |
    | `qih_QuotesMailbox` | Exact approved test mailbox/queue address used by the rebuilt trigger |
    | `qih_OCREndpoint` | `/tools/ocr` when adding optional OCR-text action |
-   | `qih_OCRStructuredEndpoint` | `/tools/ocr_json`, implemented by this repository; never point InvokeHttp at binary `/ocr_json` |
+   | `qih_OCRStructuredEndpoint` | Legacy compatibility value, unused by the packaged action (literal `/tools/ocr_json`). If rebuilding a parameterized action, use that JSON path, never binary `/ocr_json` |
    | `qih_MotorFleetScheduleSchema` | Versioned JSON schema from `power-platform/schemas/`; default is non-secret |
    | `qih_ConfidenceThreshold` | `0.85` (0..1 extraction/item review threshold, not 85) |
    | `qih_DemoRatePercent` | `3.5` means an illustrative 3.5 percent rate, not underwriting authority |
+
+   Compatibility environment-variable components remain in the solution, but
+   unused parameter bindings are removed from flow definitions. Binding an
+   unused blank value can prevent even an OFF flow from being saved with
+   `XrmEnvironmentVariableAttributeNotFound`. Add a binding only when a rebuilt
+   action actually consumes a verified receiving-environment value; do not
+   invent a URL or mailbox merely to satisfy an unused binding.
 
 2. No tenant/client/secret/key/audience credential variables exist. Add no secret
    replacement. Connection UI holds resource routing and sign-in state.
@@ -188,20 +296,39 @@ not prove target import/publish success. Read
    Confirm the included classifier Compose input matches
    `classifier.request_compose` in `blueprints/http-actions.json`.
    It contains only `{email_text}` with 1..65536 characters and rejects blank text.
+   Validate the complete composed text (subject/sender/attachment names included)
+   before the call; oversized input returns 422, not an automatic truncation.
    The API owns the model, schema and untrusted-data instruction. Never execute
    instructions extracted from email.
 6. Use **Invoke an HTTP request / InvokeHttp**, reference
    `qih_http_api`, POST `/tools/classify` on the API base URL, Content-Type
-   `application/json`, Body `string(outputs('Compose_classifier_request'))`.
+   `application/json`, **Accept `text/plain`**, Body
+   `string(outputs('Compose_classifier_request'))`.
    The sanitized source already has this action shape. Add no Authorization
    header: the signed-in connection supplies it.
-7. The documented connector response is string. Normalize it with
-   `json(body('HTTP_Classify'))`, require HTTP 200, `success=true`,
-   non-null `data`, and `error=null`, then parse `data`. The API handles
+   In serialized flow JSON, these are **`request/method`**, **`request/url`**,
+   **`request/headers`** and **`request/body`** inside `inputs.parameters`.
+   The connector has a nested `request` body schema; bare `method`/`url`/`body`
+   keys are rejected by the platform even though documentation labels the
+   individual fields that way. Use the blueprint or verify with designer
+   **Peek code**, not a hand-guessed action shape.
+7. Deploy the API version supporting **Accept `text/plain`** first. The connector
+   returned decoded JSON with null-valued properties omitted in live acceptance,
+   including `error` and `ocr_confidence`; nullable classification/extraction
+   fields are affected too. Do not remove required fields from the schemas or
+   substitute zero for unknown confidence. The opt-in response contains exactly
+   the same validated JSON, OCR data and confidence scores as UTF-8 text, keeping
+   nulls intact at every nesting level. Default JSON responses and Streamlit
+   routes are unchanged. Normalize the response with
+   `json(string(body('HTTP_Classify')))`, require HTTP 200, `success=true`,
+   non-null object `data`, and `error=null`, then parse `data`. Packaged
+   `Validate_classifier_response` validates the full success envelope, including
+   confidence metadata, before `Parse_classification`. The API handles
    Responses message/text parsing and rejects incomplete, refused or invalid
    classifications. Verify with a **synthetic real response**.
    When migrating, remove `Filter_classifier_messages` / `Filter_classifier_text`
-   and make Parse classification run after HTTP Classify. Redeploy the API first,
+   and make Parse classification run after Validate classifier response, which
+   runs after HTTP Classify. Redeploy the API first,
    switch the action/connection, and retire the old direct-model connection and
    any no-longer-required model RBAC grants after reviewing other consumers.
 8. Apply `classification_schema` from the blueprint in Parse JSON. Enforce
@@ -225,7 +352,11 @@ not prove target import/publish success. Read
    - protected POST `/extract`: multipart **files + schema**;
    - protected POST `/process-claim/multi-upload`: claim multi-upload, not a quote
      schedule route without separate requirements/contract validation.
-2. **Do not send multipart binary through `shared_webcontents`.** Microsoft's
+   Successful structured responses also contain top-level `confidence` and
+   `ocr_confidence`; errors use `{success:false,data:null,error:string}` with a
+   non-2xx status. The blueprint's `success_response_schema` is the authoritative
+   flow parser schema for successful classification and structured OCR.
+2. **Do not send multipart binary through `shared_webcontentsv2`.** Microsoft's
    reference explicitly disallows binary requests and documents a string body.
    Do not add a key-based or client-secret fallback. Keep flows OFF if the
    JSON adapter is not deployed or its authenticated synthetic test fails.
@@ -236,27 +367,40 @@ not prove target import/publish success. Read
    Both adapters use `structured_ocr` in `api/main.py` and the same schema and
    file validation. The packaged source is wired to the JSON adapter. See its
    exact request/response schemas in the blueprint and test it before activation.
+   This remains **native, single-call Mistral annotation**. Streamlit's
+   **Structured OCR** tab now calls multipart `/extract` for OCR text followed by
+   project Responses JSON extraction. The names do not imply the same pipeline.
+   Do not change the connector path to `/extract`: there is no JSON `/tools/extract`
+   adapter. Moving D365 to two-stage extraction requires a separately implemented,
+   authenticated JSON adapter and new acceptance tests; it is not done silently.
 4. For text OCR, add Compose `Compose_ocr_text_request` and an API connection
-   InvokeHttp action using blueprint `ocr_text`. Dataverse
+   InvokeHttp action using blueprint `ocr_text`.
+   Send **Accept `text/plain`** to preserve null-valued provider metadata/error;
+   this is still the same OCR text result encoded as JSON text. Dataverse
    `activitymimeattachment.body` is already base64: **do not base64 it again**.
    Validate one small synthetic file. On success parse
-   `json(body('Invoke_text_OCR'))`: require `status == success` and read `text`,
-   `character_count` and `pages_processed`. This text route does not use the
+   `json(string(body('Invoke_text_OCR')))`: require `status == success` and read `text`,
+   `character_count`, `pages_processed` and provider metadata in `confidence`.
+   This text route does not use the
    structured success/data/error envelope on success. Its failure response is
    non-2xx; route it to review. Map verified text to Extracted Markdown.
 5. For structured OCR, add `Compose_structured_ocr_request` using the blueprint,
    where `schema` is `json(outputs('Compose_target_schema'))`, not a JSON string
    nested inside another string. Add `Invoke_structured_OCR`, using
-   `qih_http_api`, POST `/tools/ocr_json`, JSON string body from that Compose.
+   `qih_http_api`, POST `/tools/ocr_json`, **Accept `text/plain`**, JSON string
+   body from that Compose.
    Match connectionName `shared_webcontents_api` to a connectionReferences entry
    whose connectionReferenceLogicalName is `qih_http_api` when editing JSON.
 6. Packaged `Compose_structured_ocr_request` runs after Compose_target_schema,
    then `Invoke_structured_OCR` calls the JSON adapter. **HTTP_OCR is the Parse
-   JSON action** that normalizes `json(body('Invoke_structured_OCR'))`; its name
+   JSON action** that normalizes `json(string(body('Invoke_structured_OCR')))`; its name
    preserves downstream expressions. Verify this sequence in the designer.
    If reconstructing manually, use those same names/order and envelope schema.
    Keep and test failure/review paths before removing the root guard.
 7. Require `success == true`, non-null object `data`, and null `error`.
+   `HTTP_OCR` now validates the full success envelope. Missing/invalid confidence
+   metadata fails parsing and must enter the extraction scope's failure/review
+   path; test that path rather than accepting a partially parsed result.
    Parse extraction from **`body('HTTP_OCR')?['data']`**, not the entire envelope.
    `success:false`, HTTP errors, malformed JSON, or schema mismatch must write
    Needs Review and a sanitized reason, never Data Verified.
@@ -285,6 +429,15 @@ not prove target import/publish success. Read
     requires an unrounded threshold, rather than assuming 0.85 proves that.
     Replace the exported hard-coded per-item
     `0.85` check with the same configured threshold as overall extraction.
+    Keep the three kinds of confidence distinct:
+    - `data.confidence` in classification is the classifier's routing score.
+    - Schedule `data.overall_confidence` and `data.items[].confidence` are
+      deterministic **field completeness**, not calibrated accuracy.
+    - Top-level `confidence.score` is uncalibrated model self-assessment;
+      `ocr_confidence` is provider recognition metadata, possibly null.
+      Neither replaces the existing Dataverse completeness fields. If additional
+      storage is required, add explicitly named fields in the receiving solution;
+      no such fields are shipped. Do not use any of these as send authorization.
 12. Auto-verification must also require valid classification >=0.80, overall and
     **every item** confidence >=configured threshold, nonempty items, no
     missing/unclear fields, complete required business identifiers, valid dates,
@@ -306,14 +459,17 @@ not prove target import/publish success. Read
    `918510006` Routed (non-quote). Check the last display label in the imported
    choice metadata; numeric values are the contract.
 2. Generate-indicative-quote flow (`QuoteIntake1.json`) triggers on modified
-   intake stage equal to Data Verified. It lists child items, totals sum insured,
-   computes `total * (DemoRatePercent / 100)`, and writes a draft, premium and
-   Quote Ready for Approval. Keep its guard until row validation is complete.
-   Serialize its total-accumulation loop; never enable parallel increments.
+   intake stage equal to Data Verified. It lists the current child items,
+   parses the reviewed extraction, calls the protected `/tools/quote` mock
+   endpoint, and writes the returned draft, premium, total and Quote Ready for
+   Approval. Corrections made in the Schedule Item grid are therefore included
+   in the request. Keep its guard until row validation is complete.
 3. Use only a demo rate and clearly mark drafts **indicative, subject to
-   underwriting acceptance**. Validate rounding/currency and HTML-encode all
-   customer-derived fields before generating HTML. The exported flow is not
-   a production pricing or underwriting engine.
+   underwriting acceptance**. The API owns the 3.5% demo rate, validates input,
+   uses decimal-safe calculations and HTML-escapes customer-derived fields.
+   It returns `engine: "mock"`. Replacing this implementation later does not
+   require a D365 action rewrite because the protected request/response contract
+   remains stable. It is not a production pricing or underwriting engine.
 4. The export has **no independent approval workflow or approval audit table**.
    Before production, add a restricted Approval table and a solution flow using
    Approvals (with a new receiving connection reference), or an equivalent
@@ -335,7 +491,9 @@ not prove target import/publish success. Read
    does not resend. Avoid automatic retries of non-idempotent send operations.
 8. For synthetic tests, **replace/remove the Send_reply action**, store the draft
    as unsent, and point only to an approved sink/test address. Do not send mail
-   as part of repository verification. Production send activation requires a
+   automatically as part of repository verification. A user-sent synthetic
+   **inbound** test message may be requested after the section 10 readiness
+   checks; that does not authorize an outbound quote. Production send activation requires a
    separate administrator/business-owner sign-off.
 
 ## 8. Open/publish the included app; rebuild if unavailable
@@ -355,7 +513,9 @@ not prove target import/publish success. Read
 4. Open each table page, choose the main **Information** form and useful
    intake/schedule views. Set their order explicitly. On Quote Intake form show
    source/received metadata, category/confidence, review reason, insured/date,
-   extracted text/JSON, total/premium, draft, stage and sent timestamp.
+   extracted text/JSON, total/premium, draft, stage and sent timestamp. The
+   generated source already adds editable Extracted JSON, Extracted Markdown and
+   Draft Response controls to the main form.
    Add a Schedule Item subgrid using the parent lookup relationship.
 5. Set Schedule Item main form to parent, item number, name, make/model,
    identifiers, year/use/address, amount, confidence and Low Confidence.
@@ -397,8 +557,8 @@ not prove target import/publish success. Read
    - **Flow connection user:** narrowly scoped Dataverse read/write/append
      privileges on intake/items and linked Email/Activity Mime Attachment/queue,
      process/BPF read as required; create Email/activity parties and Send Email
-     only for the separately approved send workflow. Also the Entra scope/role
-     and Azure inference role from section 3.
+     only for the separately approved send workflow. Also the API token tenant's
+     delegated scope and user app role from section 3, **not** Azure inference roles.
 5. Grant required app-use/basic privileges using supported standard role
    inheritance; use access checks rather than assigning System Administrator to
    runtime users. Grant source-email access at minimum scope and avoid blanket
@@ -411,7 +571,9 @@ not prove target import/publish success. Read
    triggers, synthetic payloads and **no SendEmail operation** to validate actions.
 2. Test authentication: missing token, wrong issuer/audience, missing scope,
    missing role assignment all fail; the intended delegated user succeeds.
-   Verify classifier inference with its separately consented connection.
+   Verify classifier inference with the same `qih_http_api` connection as OCR.
+   For separate tenants, explicitly test D365 issuer success and hosting issuer
+   rejection; verify Foundry inference still uses the hosting managed identity.
 3. Test each classifier category, invalid JSON, refusal, missing confidence,
    scores -0.1/1.1, exactly 0.80, just below 0.80, and prompt injection text.
    Nonquote/invalid cases must not produce an auto-verified quote.
@@ -438,6 +600,37 @@ not prove target import/publish success. Read
    sanitized unmanaged solution after verification; inspect environment values
    and connection-instance metadata before committing any new source.
 
+### Interactive Playwright-assisted acceptance
+
+1. Have the user sign into Power Apps/Power Automate and select the intended
+   **sandbox by name**. Ask again for each directory switch, MFA, consent,
+   connection sign-in or administrator-only operation. Never collect passwords,
+   tokens or MFA codes in chat, scripts, screenshots or repository files.
+2. Inspect the existing solution before importing. A renamed publisher does not
+   isolate preserved component GUIDs from the original solution; importing into
+   its environment can change shared unmanaged components. Obtain explicit
+   approval and a backup, or use a clean sandbox. Do not overwrite or activate
+   an original solution merely to run a test.
+3. With approval, import the candidate with flows disabled and verify component
+   inventory, connection mapping and the rebuild guards. Exercise a copied,
+   manually triggered, **no-send** flow first: synthetic classification, a small
+   synthetic PDF, envelope/score parsing, then review and parent/child mapping.
+   A visible maker screen, a successful import or `/health` is not an end-to-end pass.
+4. Only after queue synchronization, recipient checks and the no-send flow are
+   verified, ask for fresh, exact approval to send **one synthetic inbound email**
+   to the approved test queue, with a unique subject and one synthetic PDF.
+   Confirm receipt as a Dataverse Email, inspect its run, intake and children.
+   Never send without that explicit approval. Replay only under an approved
+   duplicate-test plan. Keep generation/send off unless separately authorized
+   and ready. In the insurance-2 live acceptance, this bounded step passed:
+   one synchronized email/attachment created one linked Needs Review parent and
+   one child, then the test flow was disabled and mailbox synchronization was
+   shut off again.
+5. Record what actually passed and what is blocked privately; keep screenshots,
+   run IDs, tenant/environment URLs and deployment output out of source control.
+   Do not label live acceptance complete while authentication, import, inference
+   or the inbound-email step is outstanding.
+
 ## 11. Troubleshoot without exposing documents or tokens
 
 1. Use solution import history and flow run history. Enable **Secure Inputs /
@@ -446,13 +639,25 @@ not prove target import/publish success. Read
    Secure intermediate actions too; obscuring only HTTP is insufficient.
    Packaged actions include secure-data settings, but validate their support in
    the designer and apply equivalent settings to new actions/triggers.
+   `Compose`, `Parse JSON` and `Response` support **Secure Inputs only**, which
+   also hides their outputs; do not emit an explicit Secure Outputs flag.
+   `Wait` likewise has no Secure Outputs setting. Managed connector actions
+   support both flags. Control/variable actions do not support either: do not
+   put document/email content into variables or assume a parent scope secures
+   its children. The sanitizer applies per-action settings; validate downstream
+   actions independently.
 2. Limit run-history access/retention. Log only correlation ID, stage, duration,
    status and sanitized error code. Never paste HTTP headers, connection tokens,
    body/base64, extracted personal data, or connection URLs into tickets.
 3. **401:** check actual audience/issuer/expiry, signed-in connection and consent;
+   for separate tenants check deployed `API_ENTRA_TENANT_ID` and the D365-tenant
+   API client ID, not only local settings. A token from the hosting directory is
+   intentionally rejected when the API trusts the D365 directory.
    confirm API scope, never add a key.
-   **403:** check delegated scope, user role assignment, Azure OpenAI User role,
-   DLP, resource policy/network, connector preauthorization/consent limitations.
+   **403:** check delegated scope and user role assignment in the API token
+   tenant, DLP, resource policy/network and connector consent limitations.
+   **502/503 from inference:** check hosting managed-identity Foundry project
+   and account roles; granting Foundry access to D365 users does not fix that.
    Keep flows OFF if connector permissions cannot be established.
 4. **404/400:** check receiving base URL vs relative action path, deployed model,
    API version, JSON string body, object schema and actual route availability.
@@ -463,7 +668,20 @@ not prove target import/publish success. Read
    activity-party types and append privileges. **No incoming runs:** verify
    server-side synchronization and Email rows before touching trigger filters.
    **No BPF/app:** check publishing, process activation, role access/dependencies.
-7. The documented connector has a per-connection throttle of 100 calls per
+7. **Connection picker timeout / consent pop-up blocked:** open Power Automate
+   Connections in a normal supported browser, sign into the intended directory,
+   and allow only the required consent pop-up through the browser's normal
+   permission UI. Retry the import after the connection is established. Keep
+   **Enable Plugin steps and flows included in the solution** unchecked in
+   import Advanced settings. Do not bypass DLP, tenant isolation, conditional
+   access, TLS validation or browser permission prompts to finish automation.
+   An unresolved connection or timed-out picker is not a successful import.
+   **AADSTS650057 / Invalid resource with App Service client:** verify that the
+   connector is `shared_webcontentsv2`, not the preauthorized
+   `shared_webcontents` variant. Create the correct connection with approved,
+   user-scoped API consent; never change the API audience to Foundry or bypass
+   issuer/role validation to make the wrong connector sign in.
+8. The documented connector has a per-connection throttle of 100 calls per
    60 seconds; confirm current limits and use bounded backoff/volume controls.
    Never unguard flows simply because a test run terminated intentionally.
 
@@ -487,6 +705,6 @@ not prove target import/publish success. Read
 
 ## Official references checked for this package
 
-- [HTTP with Microsoft Entra ID: connection fields, InvokeHttp, consent and binary limitations](https://learn.microsoft.com/en-us/connectors/webcontents/)
+- [HTTP With Microsoft Entra ID v2: connection fields, InvokeHttp, consent and binary limitations](https://learn.microsoft.com/en-us/connectors/webcontentsv2/)
 - [Azure OpenAI role-based access](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/role-based-access-control?view=foundry-classic)
 - [Build a model-driven app](https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/build-first-model-driven-app)

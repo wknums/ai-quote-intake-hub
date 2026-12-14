@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?><environmentvariabledefinition schemaname="qih_QuotesMailbox">
+<environmentvariabledefinition schemaname="qih_QuotesMailbox">
   <defaultvalue/>
   <description default="Quotes Mailbox">
     <label description="Configure in the receiving environment; see rebuild runbook." languagecode="1033"/>

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?><environmentvariabledefinition schemaname="qih_DemoRatePercent">
+<environmentvariabledefinition schemaname="qih_DemoRatePercent">
   <defaultvalue>3.5</defaultvalue>
   <description default="Illustrative Demo Rate Percent">
     <label description="Configure in the receiving environment; see rebuild runbook." languagecode="1033"/>

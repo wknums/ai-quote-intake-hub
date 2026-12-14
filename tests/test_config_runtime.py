@@ -11,6 +11,7 @@ CLIENT = "22222222-2222-4222-8222-222222222222"
 @pytest.fixture
 def configured(monkeypatch):
     monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.delenv("API_ENTRA_TENANT_ID", raising=False)
     for name, value in {
         "AZURE_TENANT_ID": TENANT, "API_ENTRA_CLIENT_ID": CLIENT,
         "MISTRAL_DOCUMENT_AI_ENDPOINT": "https://synthetic.cognitiveservices.azure.com",
@@ -87,6 +88,34 @@ def test_invalid_identity_mode_cannot_choose_fallback(configured, monkeypatch):
     monkeypatch.setenv("AZURE_HOSTED", "maybe")
     with pytest.raises(config.ConfigurationError):
         config.create_credential()
+
+
+def test_api_issuer_can_differ_from_foundry_identity_tenant(configured, monkeypatch):
+    api_tenant = "33333333-3333-4333-8333-333333333333"
+    monkeypatch.setenv("API_ENTRA_TENANT_ID", api_tenant)
+    settings = config.get_settings()
+    assert settings.tenant_id == api_tenant
+    assert settings.issuer == f"https://login.microsoftonline.com/{api_tenant}/v2.0"
+    calls = []
+    monkeypatch.setattr(config, "AzureCliCredential", lambda **kwargs: calls.append(kwargs))
+    config.create_credential()
+    config.create_credential(for_api=True)
+    assert calls == [{"tenant_id": TENANT, "process_timeout": 60},
+                     {"tenant_id": api_tenant, "process_timeout": 60}]
+
+
+@pytest.mark.parametrize("value", ["not-a-tenant", "common", "organizations"])
+def test_explicit_api_tenant_must_be_one_directory(configured, monkeypatch, value):
+    monkeypatch.setenv("API_ENTRA_TENANT_ID", value)
+    with pytest.raises(config.ConfigurationError, match="API_ENTRA_TENANT_ID"):
+        config.get_settings()
+
+
+def test_hosted_ui_cannot_use_identity_across_tenants(configured, monkeypatch):
+    monkeypatch.setenv("API_ENTRA_TENANT_ID", "33333333-3333-4333-8333-333333333333")
+    monkeypatch.setenv("AZURE_HOSTED", "true")
+    with pytest.raises(config.ConfigurationError, match="managed identity"):
+        config.create_credential(for_api=True)
 
 
 def test_runtime_has_no_original_repository_dependency():

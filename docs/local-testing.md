@@ -31,6 +31,18 @@ Run it after Azure resources exist, then reload the environment file and refresh
 sign-in/tokens. Its saved `AZURE_CLIENT_ID` does not change local credential
 selection while `AZURE_HOSTED=false`.
 
+For separate D365/hosting directories, `API_ENTRA_TENANT_ID` selects the D365
+token tenant, defaulting to `AZURE_TENANT_ID` when blank. Local API inference
+uses Azure CLI in the **hosting** tenant; local Streamlit acquires its API token
+in the **API token** tenant. Sign in interactively to each required directory,
+using `--allow-no-subscriptions` for a D365 directory without Azure subscriptions.
+Do not grant D365-only UI users Foundry roles. The combined permissions helper
+is same-tenant only; use `--runtime-only` for hosting managed-identity roles
+and assign API user roles separately in the token directory. A hosting-tenant
+managed identity cannot call an API registered in another directory, so hosted
+Streamlit in that configuration fails explicitly; local delegated Streamlit is
+the supported tester. The API's hosted Foundry identity is unaffected.
+
 Application Insights export is off for local Python and local containers by
 default; the hosted API receives its routing setting and ingestion identity
 role from deployment. When Streamlit targets the hosted API, inspect its
@@ -85,6 +97,40 @@ UI, select the deployed HTTPS `API_URL`, check anonymous health, and start only
 Streamlit on loopback. Do not start Uvicorn or a local API container for this
 mode. The UI user's API app-role/delegated consent is required; the hosted API's
 managed identity, not the UI user, performs Foundry inference.
+
+If Streamlit reports **Configuration unavailable: Missing API_ENTRA_CLIENT_ID**
+or **Missing AZURE_TENANT_ID**, its process did not receive the private identity
+settings. Entering the Azure API URL in the sidebar is not enough. In a fresh
+terminal at the repository root, explicitly select the existing private file
+before starting Streamlit (replace `.env_test` if using another file):
+
+**PowerShell**
+
+```powershell
+$env:ENV_FILE = (Resolve-Path -LiteralPath .env_test -ErrorAction Stop).Path
+$env:AZURE_HOSTED = "false"
+.\.venv\Scripts\python -m streamlit run ui\app.py --server.address 127.0.0.1 --server.maxUploadSize 50 --browser.gatherUsageStats false
+```
+
+**Git Bash on Windows**
+
+```bash
+export ENV_FILE=.env_test
+export AZURE_HOSTED=false
+./.venv/Scripts/python -m streamlit run ui/app.py --server.address 127.0.0.1 --server.maxUploadSize 50 --browser.gatherUsageStats false
+```
+
+This uses the existing Azure CLI sign-in and reads the explicitly selected file;
+it does not deploy or start an API. Stop the old Streamlit instance before
+restarting on the same port. Existing shell variables still take precedence over
+the file, so use a fresh terminal when switching from a D365 test configuration.
+Local token acquisition allows 60 seconds for the Azure CLI process instead of
+the SDK's 10-second default: cold CLI startup was observed taking longer than
+10 seconds on Windows. The API tenant and authentication checks are unchanged;
+a timeout remains an explicit authentication failure, not a credential fallback.
+If configuration loads but Azure CLI authentication fails, refresh sign-in to
+that file's API token tenant using the README steps linked above. Do not change
+the hosted API's issuer or app-role assignments to repair missing local settings.
 
 While Streamlit is running, use **API configuration > API URL > Apply API URL**
 in its sidebar to switch the origin without restarting. Only that browser

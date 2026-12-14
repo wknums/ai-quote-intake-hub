@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?><ImportExportXml version="9.2.26094.142" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26094.142" OrganizationSchemaType="Full" CRMServerServiceabilityVersion="9.2.26094.00142">
+<ImportExportXml version="9.2.26094.142" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26094.142" OrganizationSchemaType="Full" CRMServerServiceabilityVersion="9.2.26094.00142">
   <SolutionManifest>
     <UniqueName>AIQuoteIntakeHub</UniqueName>
     <LocalizedNames>
@@ -19,64 +19,6 @@
       <SupportingWebsiteUrl xsi:nil="true"/>
       <CustomizationPrefix>qih</CustomizationPrefix>
       <CustomizationOptionValuePrefix>91851</CustomizationOptionValuePrefix>
-      <Addresses>
-        <Address>
-          <AddressNumber>1</AddressNumber>
-          <AddressTypeCode/>
-          <City xsi:nil="true"/>
-          <County xsi:nil="true"/>
-          <Country xsi:nil="true"/>
-          <Fax xsi:nil="true"/>
-          <FreightTermsCode xsi:nil="true"/>
-          <ImportSequenceNumber xsi:nil="true"/>
-          <Latitude xsi:nil="true"/>
-          <Line1 xsi:nil="true"/>
-          <Line2 xsi:nil="true"/>
-          <Line3 xsi:nil="true"/>
-          <Longitude xsi:nil="true"/>
-          <Name xsi:nil="true"/>
-          <PostalCode xsi:nil="true"/>
-          <PostOfficeBox xsi:nil="true"/>
-          <PrimaryContactName xsi:nil="true"/>
-          <ShippingMethodCode/>
-          <StateOrProvince xsi:nil="true"/>
-          <Telephone1 xsi:nil="true"/>
-          <Telephone2 xsi:nil="true"/>
-          <Telephone3 xsi:nil="true"/>
-          <TimeZoneRuleVersionNumber xsi:nil="true"/>
-          <UPSZone xsi:nil="true"/>
-          <UTCOffset xsi:nil="true"/>
-          <UTCConversionTimeZoneCode xsi:nil="true"/>
-        </Address>
-        <Address>
-          <AddressNumber>2</AddressNumber>
-          <AddressTypeCode/>
-          <City xsi:nil="true"/>
-          <County xsi:nil="true"/>
-          <Country xsi:nil="true"/>
-          <Fax xsi:nil="true"/>
-          <FreightTermsCode xsi:nil="true"/>
-          <ImportSequenceNumber xsi:nil="true"/>
-          <Latitude xsi:nil="true"/>
-          <Line1 xsi:nil="true"/>
-          <Line2 xsi:nil="true"/>
-          <Line3 xsi:nil="true"/>
-          <Longitude xsi:nil="true"/>
-          <Name xsi:nil="true"/>
-          <PostalCode xsi:nil="true"/>
-          <PostOfficeBox xsi:nil="true"/>
-          <PrimaryContactName xsi:nil="true"/>
-          <ShippingMethodCode/>
-          <StateOrProvince xsi:nil="true"/>
-          <Telephone1 xsi:nil="true"/>
-          <Telephone2 xsi:nil="true"/>
-          <Telephone3 xsi:nil="true"/>
-          <TimeZoneRuleVersionNumber xsi:nil="true"/>
-          <UPSZone xsi:nil="true"/>
-          <UTCOffset xsi:nil="true"/>
-          <UTCConversionTimeZoneCode xsi:nil="true"/>
-        </Address>
-      </Addresses>
     </Publisher>
     <RootComponents>
       <RootComponent type="1" schemaName="qih_quoteintake" behavior="0"/>

@@ -25,7 +25,7 @@
           "connectionReferenceLogicalName": "qih_http_api"
         },
         "api": {
-          "name": "shared_webcontents"
+          "name": "shared_webcontentsv2"
         }
       }
     },
@@ -40,22 +40,6 @@
         "$authentication": {
           "defaultValue": {},
           "type": "SecureObject"
-        },
-        "Classifier Endpoint (qih_ClassifierEndpoint)": {
-          "defaultValue": "",
-          "type": "String",
-          "metadata": {
-            "schemaName": "qih_ClassifierEndpoint",
-            "description": "Receiving-environment configuration."
-          }
-        },
-        "Classifier Deployment (qih_ClassifierDeployment)": {
-          "defaultValue": "",
-          "type": "String",
-          "metadata": {
-            "schemaName": "qih_ClassifierDeployment",
-            "description": "Receiving-environment configuration."
-          }
         },
         "Confidence Threshold (qih_ConfidenceThreshold)": {
           "defaultValue": 0.85,
@@ -73,19 +57,12 @@
             "description": "Receiving-environment configuration."
           }
         },
-        "OCR Structured Endpoint (qih_OCRStructuredEndpoint)": {
-          "defaultValue": "",
-          "type": "String",
-          "metadata": {
-            "schemaName": "qih_OCRStructuredEndpoint",
-            "description": "Receiving-environment configuration."
-          }
-        },
         "Quotes Mailbox (qih_QuotesMailbox)": {
           "type": "String",
           "defaultValue": "",
           "metadata": {
-            "schemaName": "qih_QuotesMailbox"
+            "schemaName": "qih_QuotesMailbox",
+            "description": "Primary address of the receiving shared queue mailbox."
           }
         }
       },
@@ -105,7 +82,7 @@
               "subscriptionRequest/message": 1,
               "subscriptionRequest/entityname": "email",
               "subscriptionRequest/scope": 4,
-              "subscriptionRequest/filterexpression": "directioncode eq false"
+              "subscriptionRequest/filterexpression": "@concat('directioncode eq false and contains(torecipients,''', parameters('Quotes Mailbox (qih_QuotesMailbox)'), ''')')"
             },
             "authentication": "@parameters('$authentication')"
           }
@@ -131,8 +108,7 @@
           "runtimeConfiguration": {
             "secureData": {
               "properties": [
-                "inputs",
-                "outputs"
+                "inputs"
               ]
             }
           }
@@ -258,8 +234,7 @@
           "runtimeConfiguration": {
             "secureData": {
               "properties": [
-                "inputs",
-                "outputs"
+                "inputs"
               ]
             }
           }
@@ -268,17 +243,18 @@
           "type": "OpenApiConnection",
           "inputs": {
             "host": {
-              "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontentsv2",
               "connectionName": "shared_webcontents_api",
               "operationId": "InvokeHttp"
             },
             "parameters": {
-              "method": "POST",
-              "url": "/tools/classify",
-              "headers": {
-                "Content-Type": "application/json"
+              "request/method": "POST",
+              "request/url": "/tools/classify",
+              "request/headers": {
+                "Content-Type": "application/json",
+                "Accept": "text/plain"
               },
-              "body": "@string(outputs('Compose_classifier_request'))"
+              "request/body": "@string(outputs('Compose_classifier_request'))"
             },
             "authentication": "@parameters('$authentication')"
           },
@@ -298,7 +274,7 @@
         },
         "Parse_classification": {
           "runAfter": {
-            "HTTP_Classify": [
+            "Validate_classifier_response": [
               "Succeeded"
             ]
           },
@@ -307,7 +283,7 @@
           },
           "type": "ParseJson",
           "inputs": {
-            "content": "@json(body('HTTP_Classify'))?['data']",
+            "content": "@body('Validate_classifier_response')?['data']",
             "schema": {
               "type": "object",
               "additionalProperties": false,
@@ -358,8 +334,7 @@
           "runtimeConfiguration": {
             "secureData": {
               "properties": [
-                "inputs",
-                "outputs"
+                "inputs"
               ]
             }
           }
@@ -450,8 +425,7 @@
                   "runtimeConfiguration": {
                     "secureData": {
                       "properties": [
-                        "inputs",
-                        "outputs"
+                        "inputs"
                       ]
                     }
                   }
@@ -459,29 +433,114 @@
                 "HTTP_OCR": {
                   "type": "ParseJson",
                   "inputs": {
-                    "content": "@json(body('Invoke_structured_OCR'))",
+                    "content": "@json(string(body('Invoke_structured_OCR')))",
                     "schema": {
                       "type": "object",
                       "required": [
                         "success",
                         "data",
-                        "error"
+                        "error",
+                        "confidence",
+                        "ocr_confidence"
                       ],
                       "properties": {
                         "success": {
-                          "type": "boolean"
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         },
                         "data": {
+                          "type": "object"
+                        },
+                        "error": {
+                          "type": "null"
+                        },
+                        "confidence": {
+                          "type": "object",
+                          "required": [
+                            "score",
+                            "source",
+                            "calibrated"
+                          ],
+                          "properties": {
+                            "score": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "model_self_reported"
+                              ]
+                            },
+                            "calibrated": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            }
+                          }
+                        },
+                        "ocr_confidence": {
                           "type": [
                             "object",
                             "null"
-                          ]
-                        },
-                        "error": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
+                          ],
+                          "required": [
+                            "score",
+                            "minimum_score",
+                            "source",
+                            "aggregation",
+                            "calibrated",
+                            "page_count",
+                            "scored_page_count"
+                          ],
+                          "properties": {
+                            "score": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "minimum_score": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "ocr_provider"
+                              ]
+                            },
+                            "aggregation": {
+                              "type": "string",
+                              "enum": [
+                                "mean_page_confidence"
+                              ]
+                            },
+                            "calibrated": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "page_count": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "scored_page_count": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
                         }
                       }
                     }
@@ -494,8 +553,7 @@
                   "runtimeConfiguration": {
                     "secureData": {
                       "properties": [
-                        "inputs",
-                        "outputs"
+                        "inputs"
                       ]
                     }
                   }
@@ -649,8 +707,7 @@
                       "runtimeConfiguration": {
                         "secureData": {
                           "properties": [
-                            "inputs",
-                            "outputs"
+                            "inputs"
                           ]
                         }
                       }
@@ -719,7 +776,7 @@
                               "item/qih_use": "@items('Apply_to_each')?['use']",
                               "item/qih_suminsuredzar": "@items('Apply_to_each')?['sum_insured']",
                               "item/qih_itemconfidence": "@items('Apply_to_each')?['confidence']",
-                              "item/qih_lowconfidence": "@less(float(coalesce(items('Apply_to_each')?['confidence'], 0)), 0.85)",
+                              "item/qih_lowconfidence": "@less(float(coalesce(items('Apply_to_each')?['confidence'], 0)), float(parameters('Confidence Threshold (qih_ConfidenceThreshold)')))",
                               "item/qih_QuoteIntake@odata.bind": "qih_quoteintakes(@{outputs('Create_intake')?['body/qih_quoteintakeid']})"
                             },
                             "authentication": "@parameters('$authentication')"
@@ -777,7 +834,7 @@
                         }
                       },
                       "runAfter": {
-                        "Apply_to_each": [
+                        "Filter_low_confidence_items": [
                           "Succeeded"
                         ]
                       },
@@ -816,7 +873,7 @@
                       },
                       "expression": {
                         "equals": [
-                          "@and(greaterOrEquals(float(coalesce(body('Parse_extraction')?['overall_confidence'], 0)), float(parameters('Confidence Threshold (qih_ConfidenceThreshold)'))),greaterOrEquals(float(body('Parse_classification')?['confidence']),0.8),greater(length(coalesce(body('Parse_extraction')?['items'],json('[]'))),0),equals(length(coalesce(body('Parse_extraction')?['missing_or_unclear_fields'],json('[]'))),0))",
+                          "@and(greaterOrEquals(float(coalesce(body('Parse_extraction')?['overall_confidence'], 0)), float(parameters('Confidence Threshold (qih_ConfidenceThreshold)'))),greaterOrEquals(float(body('Parse_classification')?['confidence']),0.8),greater(length(coalesce(body('Parse_extraction')?['items'],json('[]'))),0),equals(length(coalesce(body('Parse_extraction')?['missing_or_unclear_fields'],json('[]'))),0),equals(length(body('Filter_low_confidence_items')),0))",
                           true
                         ]
                       },
@@ -824,6 +881,26 @@
                         "operationMetadataId": "c9c4c607-de0b-4594-8173-8538a5d739b6"
                       },
                       "type": "If"
+                    },
+                    "Filter_low_confidence_items": {
+                      "type": "Query",
+                      "inputs": {
+                        "from": "@body('Parse_extraction')?['items']",
+                        "where": "@less(float(coalesce(item()?['confidence'], 0)), float(parameters('Confidence Threshold (qih_ConfidenceThreshold)')))"
+                      },
+                      "runAfter": {
+                        "Apply_to_each": [
+                          "Succeeded"
+                        ]
+                      },
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs",
+                            "outputs"
+                          ]
+                        }
+                      }
                     }
                   },
                   "runAfter": {
@@ -890,8 +967,7 @@
                   "runtimeConfiguration": {
                     "secureData": {
                       "properties": [
-                        "inputs",
-                        "outputs"
+                        "inputs"
                       ]
                     }
                   }
@@ -900,17 +976,18 @@
                   "type": "OpenApiConnection",
                   "inputs": {
                     "host": {
-                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontents",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_webcontentsv2",
                       "connectionName": "shared_webcontents_api",
                       "operationId": "InvokeHttp"
                     },
                     "parameters": {
-                      "method": "POST",
-                      "url": "/tools/ocr_json",
-                      "headers": {
-                        "Content-Type": "application/json"
+                      "request/method": "POST",
+                      "request/url": "/tools/ocr_json",
+                      "request/headers": {
+                        "Content-Type": "application/json",
+                        "Accept": "text/plain"
                       },
-                      "body": "@string(outputs('Compose_structured_ocr_request'))"
+                      "request/body": "@string(outputs('Compose_structured_ocr_request'))"
                     },
                     "authentication": "@parameters('$authentication')"
                   },
@@ -1042,8 +1119,135 @@
           "runtimeConfiguration": {
             "secureData": {
               "properties": [
-                "inputs",
-                "outputs"
+                "inputs"
+              ]
+            }
+          }
+        },
+        "Validate_classifier_response": {
+          "type": "ParseJson",
+          "inputs": {
+            "content": "@json(string(body('HTTP_Classify')))",
+            "schema": {
+              "type": "object",
+              "required": [
+                "success",
+                "data",
+                "error",
+                "confidence",
+                "ocr_confidence"
+              ],
+              "properties": {
+                "success": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "data": {
+                  "type": "object"
+                },
+                "error": {
+                  "type": "null"
+                },
+                "confidence": {
+                  "type": "object",
+                  "required": [
+                    "score",
+                    "source",
+                    "calibrated"
+                  ],
+                  "properties": {
+                    "score": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "model_self_reported"
+                      ]
+                    },
+                    "calibrated": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    }
+                  }
+                },
+                "ocr_confidence": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "required": [
+                    "score",
+                    "minimum_score",
+                    "source",
+                    "aggregation",
+                    "calibrated",
+                    "page_count",
+                    "scored_page_count"
+                  ],
+                  "properties": {
+                    "score": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "minimum_score": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "ocr_provider"
+                      ]
+                    },
+                    "aggregation": {
+                      "type": "string",
+                      "enum": [
+                        "mean_page_confidence"
+                      ]
+                    },
+                    "calibrated": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "page_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "scored_page_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "HTTP_Classify": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
               ]
             }
           }

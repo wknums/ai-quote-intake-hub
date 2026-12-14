@@ -54,6 +54,11 @@ def load_config(path: Path) -> dict[str, str]:
             uuid.UUID(config[key])
         except ValueError as exc:
             raise DeploymentError(f"{key} must be a UUID") from exc
+    config["API_ENTRA_TENANT_ID"] = config.get("API_ENTRA_TENANT_ID", config["AZURE_TENANT_ID"])
+    try:
+        config["API_ENTRA_TENANT_ID"] = str(uuid.UUID(config["API_ENTRA_TENANT_ID"]))
+    except ValueError as exc:
+        raise DeploymentError("API_ENTRA_TENANT_ID must be a UUID") from exc
     for key in REQUIRED[3:]:
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", config[key]):
             raise DeploymentError(f"Invalid name in {key}")
@@ -476,6 +481,7 @@ def deploy(config: dict[str, str], *, reuse_app: bool = False, express: bool = F
            "--file", str(Path("api") / "Dockerfile"), str(ROOT))
     variables = [
         "AZURE_HOSTED=true", f"AZURE_TENANT_ID={config['AZURE_TENANT_ID']}",
+        f"API_ENTRA_TENANT_ID={config.get('API_ENTRA_TENANT_ID', config['AZURE_TENANT_ID'])}",
         f"API_ENTRA_CLIENT_ID={config['API_ENTRA_CLIENT_ID']}",
         f"AZURE_CLIENT_ID={identity['clientId']}", f"MISTRAL_DOCUMENT_AI_ENDPOINT={endpoint}",
         f"MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME={config['MISTRAL_DOCUMENT_AI_DEPLOYMENT_NAME']}",

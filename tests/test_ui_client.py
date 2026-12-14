@@ -2,7 +2,7 @@ import base64
 import json
 import os
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import httpx
 import pytest
@@ -33,6 +33,7 @@ def pdf_component(monkeypatch):
 @pytest.fixture
 def configured(monkeypatch):
     monkeypatch.delenv("ENV_FILE", raising=False)
+    monkeypatch.delenv("API_ENTRA_TENANT_ID", raising=False)
     monkeypatch.setenv("AZURE_TENANT_ID", TENANT)
     monkeypatch.setenv("API_ENTRA_CLIENT_ID", CLIENT)
     monkeypatch.setenv("API_URL", "https://api.example.test/")
@@ -62,7 +63,7 @@ def test_ui_uses_only_selected_identity_and_bearer_token(configured, monkeypatch
         monkeypatch.setenv("AZURE_CLIENT_ID", IDENTITY)
     assert client.auth_headers() == {"Authorization": "Bearer synthetic-ui-token"}
     assert calls == [
-        {"client_id": IDENTITY} if hosted else {"tenant_id": TENANT},
+        {"client_id": IDENTITY} if hosted else {"tenant_id": TENANT, "process_timeout": 60},
         f"api://{CLIENT}/.default",
     ]
 
@@ -71,6 +72,16 @@ def test_ui_no_key_fallback(configured, monkeypatch):
     monkeypatch.delenv("API_ENTRA_CLIENT_ID")
     with pytest.raises(config.ConfigurationError, match="API_ENTRA_CLIENT_ID"):
         client.auth_headers()
+
+
+def test_local_ui_requests_api_token_from_d365_tenant(configured, monkeypatch):
+    api_tenant = "44444444-4444-4444-8444-444444444444"
+    monkeypatch.setenv("API_ENTRA_TENANT_ID", api_tenant)
+    credential = MagicMock()
+    credential.return_value.__enter__.return_value.get_token.return_value.token = "synthetic-ui-token"
+    monkeypatch.setattr(config, "AzureCliCredential", credential)
+    assert client.auth_headers() == {"Authorization": "Bearer synthetic-ui-token"}
+    credential.assert_called_once_with(tenant_id=api_tenant, process_timeout=60)
 
 
 @pytest.mark.parametrize("api_url", [None, "https://runtime.example.test/"])
@@ -247,6 +258,23 @@ def test_structured_ocr_uses_ocr_then_json_extraction(configured, monkeypatch):
     assert json.loads(extract.call_args.args[1])["type"] == "object"
     assert extract.call_args.kwargs["api_url"] == "https://api.example.test"
     native.assert_not_called()
+
+
+@pytest.mark.parametrize("missing", ["API_ENTRA_CLIENT_ID", "AZURE_TENANT_ID"])
+def test_streamlit_missing_identity_settings_explain_environment_selection(configured, monkeypatch, missing):
+    upload = SimpleNamespace(name="synthetic.pdf", getvalue=lambda: b"%PDF-1.7\nsynthetic")
+    monkeypatch.delenv(missing)
+    monkeypatch.setattr(st, "file_uploader", lambda *args, **kwargs: (
+        upload if kwargs.get("key") == "ocr-file" else None
+    ))
+    credential = Mock(side_effect=AssertionError("Incomplete configuration must not acquire a token"))
+    monkeypatch.setattr(config, "AzureCliCredential", credential)
+    app = AppTest.from_file("ui/app.py").run(timeout=20)
+    next(button for button in app.button if button.label == "Run OCR").click().run(timeout=20)
+    assert not app.exception
+    assert any(f"Missing {missing}" in error.value and "ENV_FILE" in error.value for error in app.error)
+    assert any("Changing API URL alone does not configure identity" in error.value for error in app.error)
+    credential.assert_not_called()
 
 
 @pytest.mark.parametrize(("upload_key", "button", "multiple"), [

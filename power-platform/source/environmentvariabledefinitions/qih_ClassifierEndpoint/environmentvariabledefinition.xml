@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?><environmentvariabledefinition schemaname="qih_ClassifierEndpoint">
+<environmentvariabledefinition schemaname="qih_ClassifierEndpoint">
   <defaultvalue/>
   <description default="Full classifier responses endpoint URL ">
     <label description="Configure in the receiving environment; see rebuild runbook." languagecode="1033"/>

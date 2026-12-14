@@ -66,7 +66,7 @@ def one_or_none(items: list[dict], label: str) -> dict | None:
 def check_tenant(az: Azure, tenant: str) -> None:
     account = az.run("account", "show")
     if not isinstance(account, dict) or guid(account.get("tenantId"), "Signed-in tenant") != tenant:
-        raise SetupError("Azure CLI tenant differs from AZURE_TENANT_ID; sign in to the chosen tenant first")
+        raise SetupError("Azure CLI tenant differs from the required directory tenant; sign in to that tenant first")
 
 
 def find_application(az: Azure, client_id: str | None, display_name: str) -> dict | None:
@@ -235,7 +235,8 @@ def main() -> int:
         if args.env_file.name == ".env_example":
             raise SetupError("Use a private .env_<environment> file, not the template")
         config = load_environment_values(args.env_file)
-        tenant = guid(config.get("AZURE_TENANT_ID"), "AZURE_TENANT_ID")
+        tenant = guid(config.get("API_ENTRA_TENANT_ID") or config.get("AZURE_TENANT_ID"),
+                      "API_ENTRA_TENANT_ID (or AZURE_TENANT_ID)")
         client_id = guid(config["API_ENTRA_CLIENT_ID"], "API_ENTRA_CLIENT_ID") if config.get("API_ENTRA_CLIENT_ID") else None
         name = args.display_name if args.display_name is not None else "AI Quote Intake API - " + args.env_file.name[5:]
         if not name.strip() or len(name) > 256:
@@ -246,10 +247,10 @@ def main() -> int:
             print("Configuration valid. No Azure/Graph calls or file changes made.")
             print("With --apply: create/reuse the API registration and enterprise application; configure v2 tokens,")
             print("scope, Invoke role, idtyp and Azure CLI preauthorization; assign only the supplied users/groups.")
-            print("Save AZURE_TENANT_ID and API_ENTRA_CLIENT_ID into the chosen env file. No credentials or broad consent.")
+            print("Save API_ENTRA_TENANT_ID and API_ENTRA_CLIENT_ID; preserve the Azure hosting tenant. No credentials or broad consent.")
             return 0
         client_id = setup(Azure({}), tenant, client_id, name, users, groups)
-        save_environment(args.env_file, {"AZURE_TENANT_ID": tenant, "API_ENTRA_CLIENT_ID": client_id})
+        save_environment(args.env_file, {"API_ENTRA_TENANT_ID": tenant, "API_ENTRA_CLIENT_ID": client_id})
         print("Saved resulting IDs into the chosen environment file; reload it in each shell.")
         if not users and not groups:
             print("No users/groups were assigned. Run scripts.assign_permissions for the installer, or rerun with explicit assignees.")

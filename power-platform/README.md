@@ -74,18 +74,48 @@ reproduction/sensitive-value tests against an external original archive.
 - `NOTICE.md` / `LICENSE.upstream.txt`: upstream attribution and license.
 
 Five logical connection references remain: three renamed source references plus
-two `shared_webcontents` references. Only `qih_http_api` is used; the old
+two `shared_webcontentsv2` references. Only `qih_http_api` is used; the old
 `qih_http_classifier` reference and classifier endpoint/deployment variables
 remain unused for import compatibility. They carry
 no connection-instance IDs or sign-ins. Environment-specific endpoints,
 deployment, and mailbox defaults are blank. Credential-related variables are
 deleted, not merely emptied.
+Unused environment-variable parameter bindings are pruned from flow definitions,
+while the compatibility components remain available for an explicit rebuild.
+This avoids platform validation failures for unused blank values.
 
-Classification and structured OCR use `shared_webcontents` / `InvokeHttp` with
+Classification and structured OCR use `shared_webcontentsv2` / `InvokeHttp` with
 the same signed-in-user API reference. Classification sends `{email_text}` to
 `/tools/classify`; the backend controls the Foundry model and validates its output.
 The flow sends JSON/base64 to the implemented
 `/tools/ocr_json` adapter, not binary multipart. Both actions parse the
-`success,data,error` envelope. OCR text has a separate optional
+`success,data,error` envelope. All three tool action blueprints send
+`Accept: text/plain`, preserving the same JSON/OCR/confidence output and nested
+nulls through the connector. Deploy the updated API first; default JSON and
+Streamlit contracts are unchanged. OCR text has a separate optional
 action blueprint. Connections, import, business guards and tenant behavior still
 need the runbook's acceptance checks before activation.
+Choose **HTTP With Microsoft Entra ID**, not the **preauthorized** connector.
+The latter's App Service client rejected the custom API with `AADSTS650057`
+in live testing. The v2 connector requires explicit delegated `access_as_user`
+consent; restrict it to the designated test user where possible.
+
+The API token directory can be the hosting directory (default) or the D365
+connection users' directory (`API_ENTRA_TENANT_ID`). For separate directories,
+register the resource API and assign/consent its users in the D365 directory;
+keep `AZURE_TENANT_ID`, Foundry and runtime managed identity in the hosting
+directory. This trusts one issuer per deployment, not arbitrary tenants.
+See the [tenant matrix](../docs/power-platform-runbook.md#choose-the-tenant-topology-first).
+
+The classifier envelope is validated before its `data` is parsed. Structured
+responses now include top-level `confidence` and `ocr_confidence`; these do not
+replace classifier routing confidence or schedule completeness fields.
+The packaged `/tools/ocr_json` path remains native Mistral annotation, unlike
+Streamlit's two-stage `/extract` pipeline. Do not send multipart through this
+connector or silently switch processing mode.
+
+Quote generation now crosses a protected `/tools/quote` boundary. The API returns
+a deterministic 3.5% ZAR mock premium and an HTML-escaped draft, while Power
+Automate retains the original Data Verified → Quote Ready for Approval stage
+transition. CSR Schedule Item edits and reviewed parent data are included in the
+request. The send flow still requires explicit Approved - Send.

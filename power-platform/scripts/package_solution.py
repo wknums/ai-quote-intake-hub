@@ -7,6 +7,7 @@ Never logs source names, source values, tokens, or exception messages.
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 import hashlib
 import json
 import re
@@ -53,6 +54,88 @@ def set_text(node: Node, value: str) -> None:
         node.appendChild(node.ownerDocument.createTextNode(value))
 
 
+def add_review_form_section(doc: minidom.Document) -> None:
+    for entity in descendants(doc, "Entity"):
+        name = entity.getElementsByTagName("Name")
+        if not name or text(name[0]) != "qih_QuoteIntake":
+            continue
+        forms = list(entity.getElementsByTagName("systemform"))
+        anchor_form = None
+        anchor = None
+        for form in forms:
+            candidate = next(
+                (node for node in descendants(form, "section")
+                 if node.getAttribute("name") == "null_section_5"),
+                None,
+            )
+            if candidate is not None:
+                anchor_form, anchor = form, candidate
+                break
+        if anchor is None or anchor_form is None:
+            return
+        existing = descendants(anchor_form, "control")
+        if any(node.getAttribute("datafieldname") == "qih_extractedjson" for node in existing):
+            return
+        section = doc.createElement("section")
+        for key, value in {
+            "name": "qih_ocr_quote_review",
+            "id": "d63cf10d-54c4-4ef4-8e2e-3bba4474a101",
+            "IsUserDefined": "1",
+            "locklevel": "0",
+            "showlabel": "true",
+            "showbar": "false",
+            "layout": "varwidth",
+            "celllabelalignment": "Left",
+            "celllabelposition": "Left",
+            "columns": "1",
+            "labelwidth": "115",
+        }.items():
+            section.setAttribute(key, value)
+        labels = doc.createElement("labels")
+        label = doc.createElement("label")
+        label.setAttribute("description", "OCR and Quote Review")
+        label.setAttribute("languagecode", "1033")
+        labels.appendChild(label)
+        section.appendChild(labels)
+        rows = doc.createElement("rows")
+        fields = (
+            ("qih_extractedjson", "Extracted JSON", "{E0DECE4B-6FC8-4A8F-A065-082708572369}",
+             "{cf8fb3d0-bd34-4bfe-9e31-c8dd17e8b502}", "8"),
+            ("qih_extractedmarkdown", "Extracted Markdown", "{E0DECE4B-6FC8-4A8F-A065-082708572369}",
+             "{6c1b3fca-dd83-4c50-8d65-8f6bb6d99251}", "6"),
+            ("qih_draftresponse", "Draft Response", "{E0DECE4B-6FC8-4A8F-A065-082708572369}",
+             "{fdb7e2ae-5f3f-4af4-8550-6d6edb2b4c37}", "6"),
+        )
+        for field, caption, class_id, cell_id, rowspan in fields:
+            row = doc.createElement("row")
+            cell = doc.createElement("cell")
+            for key, value in {
+                "locklevel": "0",
+                "id": cell_id,
+                "rowspan": rowspan,
+                "colspan": "1",
+                "auto": "false",
+            }.items():
+                cell.setAttribute(key, value)
+            cell_labels = doc.createElement("labels")
+            cell_label = doc.createElement("label")
+            cell_label.setAttribute("description", caption)
+            cell_label.setAttribute("languagecode", "1033")
+            cell_labels.appendChild(cell_label)
+            cell.appendChild(cell_labels)
+            control = doc.createElement("control")
+            control.setAttribute("id", field)
+            control.setAttribute("classid", class_id)
+            control.setAttribute("datafieldname", field)
+            control.setAttribute("disabled", "false")
+            cell.appendChild(control)
+            row.appendChild(cell)
+            rows.appendChild(row)
+        section.appendChild(rows)
+        anchor.parentNode.insertBefore(section, anchor)
+        return
+
+
 def remove_nodes(doc: Node, names: tuple[str, ...]) -> None:
     for name in names:
         for node in descendants(doc, name):
@@ -72,9 +155,31 @@ def walk_actions(actions: dict):
         yield from walk_actions(action.get("default", {}).get("actions", {}))
 
 
+def secure_action_data(action: dict) -> None:
+    unsupported = {
+        "AppendToArrayVariable", "AppendToStringVariable", "DecrementVariable",
+        "Foreach", "If", "IncrementVariable", "InitializeVariable", "Recurrence",
+        "Scope", "SetVariable", "Switch", "Terminate", "Until",
+    }
+    if action["type"] in unsupported:
+        runtime = action.get("runtimeConfiguration")
+        if runtime is not None:
+            runtime.pop("secureData", None)
+            if not runtime:
+                action.pop("runtimeConfiguration")
+        return
+    if isinstance(action.get("inputs"), (dict, str)):
+        # These built-ins secure outputs through Secure Inputs, not an outputs flag.
+        inputs_only = action["type"] in {"Compose", "ParseJson", "Response", "Wait"}
+        action.setdefault("runtimeConfiguration", {})["secureData"] = {
+            "properties": ["inputs"] if inputs_only else ["inputs", "outputs"]
+        }
+
+
 def xml_bytes(doc: minidom.Document) -> bytes:
     # minidom preserves prefixes used inside XAML type/expression strings.
-    return doc.toxml(encoding="utf-8") + b"\n"
+    node = doc if doc.version else doc.documentElement
+    return node.toxml(encoding="utf-8") + b"\n"
 
 
 def add_connection(doc: minidom.Document, logical: str, display: str) -> None:
@@ -83,7 +188,7 @@ def add_connection(doc: minidom.Document, logical: str, display: str) -> None:
     ref.setAttribute("connectionreferencelogicalname", logical)
     for tag, value in (
         ("connectionreferencedisplayname", display),
-        ("connectorid", "/providers/Microsoft.PowerApps/apis/shared_webcontents"),
+        ("connectorid", "/providers/Microsoft.PowerApps/apis/shared_webcontentsv2"),
         ("iscustomizable", "1"), ("promptingbehavior", "0"),
         ("statecode", "0"), ("statuscode", "1"),
     ):
@@ -120,28 +225,43 @@ def wire_http_actions(flow: dict) -> None:
     compose = actions["Compose_classifier_request"]
     compose["inputs"] = blueprint["classifier"]["request_compose"]["inputs"]
     actions["Parse_classification"]["inputs"]["schema"] = blueprint["classifier"]["classification_schema"]
-    actions["HTTP_Classify"]["inputs"] = blueprint["classifier"]["invoke_action"]["inputs"]
+    classifier = actions["HTTP_Classify"]
+    actions["HTTP_Classify"] = {
+        "type": classifier["type"],
+        "inputs": blueprint["classifier"]["invoke_action"]["inputs"],
+        "runAfter": classifier.get("runAfter", {}),
+        **{key: value for key, value in classifier.items() if key not in {"type", "inputs", "runAfter"}},
+    }
+    actions["Validate_classifier_response"] = {
+        "type": "ParseJson",
+        "inputs": {
+            "content": blueprint["classifier"]["normalize_response"],
+            "schema": blueprint["success_response_schema"],
+        },
+        "runAfter": {"HTTP_Classify": ["Succeeded"]},
+    }
     actions.pop("Filter_classifier_messages", None)
     actions.pop("Filter_classifier_text", None)
     actions["Parse_classification"]["inputs"]["content"] = blueprint["classifier"]["parse_classification_output"]
-    actions["Parse_classification"]["runAfter"] = {"HTTP_Classify": ["Succeeded"]}
+    actions["Parse_classification"]["runAfter"] = {"Validate_classifier_response": ["Succeeded"]}
     flow["properties"]["connectionReferences"].pop("shared_webcontents_classifier", None)
     flow["properties"]["connectionReferences"]["shared_webcontents_api"] = {
         "runtimeSource": "embedded",
         "connection": {"connectionReferenceLogicalName": "qih_http_api"},
-        "api": {"name": "shared_webcontents"},
+        "api": {"name": "shared_webcontentsv2"},
     }
 
     def replace_in_scope(siblings: dict) -> None:
         if "HTTP_OCR" in siblings:
             parser = siblings["HTTP_OCR"]
             compose_request = json.loads(json.dumps(blueprint["structured_ocr"]["request_compose"]))
-            compose_request["runAfter"] = parser.get("runAfter", {})
+            compose_request["runAfter"] = {"Compose_target_schema": ["Succeeded"]}
             invoke = json.loads(json.dumps(blueprint["structured_ocr"]["invoke_action"]))
             invoke["runAfter"] = {"Compose_structured_ocr_request": ["Succeeded"]}
             siblings["Compose_structured_ocr_request"] = compose_request
             siblings["Invoke_structured_OCR"] = invoke
-            parser["inputs"]["content"] = "@json(body('Invoke_structured_OCR'))"
+            parser["inputs"]["content"] = blueprint["structured_ocr"]["normalize_existing_HTTP_OCR_ParseJson_content"]
+            parser["inputs"]["schema"] = blueprint["success_response_schema"]
             parser["runAfter"] = {"Invoke_structured_OCR": ["Succeeded"]}
         for action in list(siblings.values()):
             replace_in_scope(action.get("actions", {}))
@@ -151,6 +271,267 @@ def wire_http_actions(flow: dict) -> None:
             replace_in_scope(action.get("default", {}).get("actions", {}))
 
     replace_in_scope(actions)
+    def require_all_item_confidence(siblings: dict) -> None:
+        if "Is_high_confidence" in siblings:
+            siblings["Filter_low_confidence_items"] = {
+                "type": "Query",
+                "inputs": {
+                    "from": "@body('Parse_extraction')?['items']",
+                    "where": (
+                        "@less(float(coalesce(item()?['confidence'], 0)), "
+                        "float(parameters('Confidence Threshold (qih_ConfidenceThreshold)')))"
+                    ),
+                },
+                "runAfter": {"Apply_to_each": ["Succeeded"]},
+            }
+            condition = siblings["Is_high_confidence"]
+            condition["runAfter"] = {"Filter_low_confidence_items": ["Succeeded"]}
+            expression = condition["expression"]["equals"][0]
+            if "Filter_low_confidence_items" not in expression:
+                expression = expression.removesuffix(")") + (
+                    ",equals(length(body('Filter_low_confidence_items')),0))"
+                )
+                condition["expression"]["equals"][0] = expression
+        for name, action in list(siblings.items()):
+            if name == "Create_schedule_item":
+                action["inputs"]["parameters"]["item/qih_lowconfidence"] = (
+                    "@less(float(coalesce(items('Apply_to_each')?['confidence'], 0)), "
+                    "float(parameters('Confidence Threshold (qih_ConfidenceThreshold)')))"
+                )
+            require_all_item_confidence(action.get("actions", {}))
+            require_all_item_confidence(action.get("else", {}).get("actions", {}))
+            for case in action.get("cases", {}).values():
+                require_all_item_confidence(case.get("actions", {}))
+            require_all_item_confidence(action.get("default", {}).get("actions", {}))
+
+    require_all_item_confidence(actions)
+    for _, action in walk_actions(actions):
+        secure_action_data(action)
+    if GUARD in actions:
+        actions[GUARD] = actions.pop(GUARD)
+
+
+def wire_shared_mailbox(flow: dict) -> None:
+    definition = flow["properties"]["definition"]
+    actions = definition["actions"]
+    if "HTTP_Classify" not in actions:
+        return
+    parameter = "Quotes Mailbox (qih_QuotesMailbox)"
+    definition["parameters"][parameter] = {
+        "type": "String",
+        "defaultValue": "",
+        "metadata": {
+            "schemaName": "qih_QuotesMailbox",
+            "description": "Primary address of the receiving shared queue mailbox.",
+        },
+    }
+    for trigger in definition["triggers"].values():
+        inputs = trigger.get("inputs", {})
+        parameters = inputs.get("parameters", {})
+        if parameters.get("subscriptionRequest/entityname") == "email":
+            parameters["subscriptionRequest/filterexpression"] = (
+                "@concat('directioncode eq false and contains(torecipients,''', "
+                f"parameters('{parameter}'), ''')')"
+            )
+
+
+def wire_quote_actions(flow: dict) -> None:
+    definition = flow["properties"]["definition"]
+    actions = definition["actions"]
+    if "Compose_premium" not in actions:
+        return
+    blueprint = json.loads((ROOT / "blueprints/http-actions.json").read_bytes())
+    canonical_schema = json.loads(
+        (ROOT.parent / "schemas" / "motor-fleet-schedule.json").read_bytes()
+    )
+    list_items = deepcopy(actions["List_items"])
+    list_items["runAfter"] = {}
+    parse_reviewed = {
+        "type": "ParseJson",
+        "inputs": {
+            "content": "@coalesce(triggerOutputs()?['body/qih_extractedjson'], '{}')",
+            "schema": canonical_schema,
+        },
+        "runAfter": {"List_items": ["Succeeded"]},
+    }
+    select_items = {
+        "type": "Select",
+        "inputs": {
+            "from": "@outputs('List_items')?['body/value']",
+            "select": {
+                "item_number": "@item()?['qih_itemnumber']",
+                "description": "@item()?['qih_name']",
+                "make_model": "@item()?['qih_makemodel']",
+                "year": "@item()?['qih_year']",
+                "registration_or_identifier": "@item()?['qih_registrationidentifier']",
+                "vin_or_serial": "@item()?['qih_vinserial']",
+                "sum_insured": "@item()?['qih_suminsuredzar']",
+            },
+        },
+        "runAfter": {"Parse_reviewed_extraction": ["Succeeded"]},
+    }
+    compose = {
+        "type": "Compose",
+        "inputs": {
+            "quote_reference": "@triggerOutputs()?['body/qih_name']",
+            "insured_name": "@coalesce(triggerOutputs()?['body/qih_insuredname'], body('Parse_reviewed_extraction')?['insured_name'])",
+            "requested_inception_date": "@if(empty(coalesce(triggerOutputs()?['body/qih_inceptiondate'], body('Parse_reviewed_extraction')?['requested_inception_date'])), null, formatDateTime(coalesce(triggerOutputs()?['body/qih_inceptiondate'], body('Parse_reviewed_extraction')?['requested_inception_date']), 'yyyy-MM-dd'))",
+            "currency": "@coalesce(body('Parse_reviewed_extraction')?['currency'], 'ZAR')",
+            "items": "@body('Select_quote_items')",
+        },
+        "runAfter": {"Select_quote_items": ["Succeeded"]},
+    }
+    invoke = deepcopy(blueprint["quote"]["invoke_action"])
+    invoke["runAfter"] = {"Compose_quote_request": ["Succeeded"]}
+    validate = {
+        "type": "ParseJson",
+        "inputs": {
+            "content": blueprint["quote"]["normalize_response"],
+            "schema": blueprint["quote"]["success_response_schema"],
+        },
+        "runAfter": {"HTTP_Quote": ["Succeeded"]},
+    }
+    update = {
+        "type": "OpenApiConnection",
+        "inputs": {
+            "host": {
+                "connectionName": "shared_commondataserviceforapps",
+                "operationId": "UpdateOnlyRecord",
+                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+            },
+            "parameters": {
+                "entityName": "qih_quoteintakes",
+                "recordId": "@triggerOutputs()?['body/qih_quoteintakeid']",
+                "item/qih_draftresponse": "@body('Validate_quote_response')?['data']?['draft_response']",
+                "item/qih_totalsuminsuredzar": "@body('Validate_quote_response')?['data']?['total_sum_insured']",
+                "item/qih_indicativepremium": "@body('Validate_quote_response')?['data']?['indicative_premium']",
+                "item/qih_intakestage": 918510003,
+                "item/qih_reviewreason": "Mock quote generated; CSR review and explicit approval required before send.",
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        "runAfter": {"Validate_quote_response": ["Succeeded"]},
+    }
+    scope = {
+        "type": "Scope",
+        "actions": {
+            "List_items": list_items,
+            "Parse_reviewed_extraction": parse_reviewed,
+            "Select_quote_items": select_items,
+            "Compose_quote_request": compose,
+            "HTTP_Quote": invoke,
+            "Validate_quote_response": validate,
+            "Update_intake_quote": update,
+        },
+        "runAfter": {},
+    }
+    failed = {
+        "type": "OpenApiConnection",
+        "inputs": {
+            "host": {
+                "connectionName": "shared_commondataserviceforapps",
+                "operationId": "UpdateOnlyRecord",
+                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+            },
+            "parameters": {
+                "entityName": "qih_quoteintakes",
+                "recordId": "@triggerOutputs()?['body/qih_quoteintakeid']",
+                "item/qih_intakestage": 918510001,
+                "item/qih_reviewreason": "Mock quote request failed; review the extracted JSON and schedule items, then submit again.",
+            },
+            "authentication": "@parameters('$authentication')",
+        },
+        "runAfter": {"Scope_quote_api": ["Failed", "TimedOut"]},
+    }
+    definition["actions"] = {
+        "Scope_quote_api": scope,
+        "Mark_quote_failed": failed,
+    }
+    flow["properties"]["connectionReferences"]["shared_webcontents_api"] = {
+        "runtimeSource": "embedded",
+        "connection": {"connectionReferenceLogicalName": "qih_http_api"},
+        "api": {"name": "shared_webcontentsv2"},
+    }
+    for _, action in walk_actions(definition["actions"]):
+        secure_action_data(action)
+
+
+def wire_send_actions(flow: dict) -> None:
+    definition = flow["properties"]["definition"]
+    actions = definition["actions"]
+    if "Send_reply" not in actions:
+        return
+    parameter = "Quotes Mailbox (qih_QuotesMailbox)"
+    definition["parameters"][parameter] = {
+        "type": "String",
+        "defaultValue": "",
+        "metadata": {
+            "schemaName": "qih_QuotesMailbox",
+            "description": "Primary address of the approved shared outbound queue mailbox.",
+        },
+    }
+    list_queue = deepcopy(actions["List_queue"])
+    list_queue["runAfter"] = {}
+    list_queue["inputs"]["parameters"]["$filter"] = (
+        "@concat('emailaddress eq ''', replace("
+        f"parameters('{parameter}'), '''', ''''''), '''')"
+    )
+    create_reply = deepcopy(actions["Create_reply"])
+    create_reply["runAfter"] = {"List_queue": ["Succeeded"]}
+    create_reply["inputs"]["parameters"]["item/subject"] = (
+        "@concat('Indicative quote ', triggerOutputs()?['body/qih_name'], ' - ', "
+        "triggerOutputs()?['body/qih_insuredname'])"
+    )
+    send_reply = deepcopy(actions["Send_reply"])
+    send_reply["runAfter"] = {"Create_reply": ["Succeeded"]}
+    update_sent = deepcopy(actions["Update_intake_sent"])
+    update_sent["runAfter"] = {"Send_reply": ["Succeeded"]}
+    ready = {
+        "type": "If",
+        "runAfter": {},
+        "expression": {
+            "equals": [
+                "@and(not(empty(parameters('Quotes Mailbox (qih_QuotesMailbox)'))),"
+                "not(empty(triggerOutputs()?['body/qih_draftresponse'])),"
+                "not(empty(triggerOutputs()?['body/qih_brokeremail'])),"
+                "greater(float(coalesce(triggerOutputs()?['body/qih_indicativepremium'], 0)), 0),"
+                "empty(triggerOutputs()?['body/qih_quotesenton']))",
+                True,
+            ]
+        },
+        "actions": {
+            "List_queue": list_queue,
+            "Create_reply": create_reply,
+            "Send_reply": send_reply,
+            "Update_intake_sent": update_sent,
+        },
+        "else": {
+            "actions": {
+                "Reject_incomplete_send": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                        "host": {
+                            "connectionName": "shared_commondataserviceforapps",
+                            "operationId": "UpdateOnlyRecord",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+                        },
+                        "parameters": {
+                            "entityName": "qih_quoteintakes",
+                            "recordId": "@triggerOutputs()?['body/qih_quoteintakeid']",
+                            "item/qih_intakestage": 918510001,
+                            "item/qih_reviewreason": "Send blocked: mailbox, draft, recipient, quote amount or prior-send state was invalid.",
+                        },
+                        "authentication": "@parameters('$authentication')",
+                    },
+                },
+            }
+        },
+    }
+    definition["actions"] = {
+        "Is_send_ready": ready,
+    }
+    for _, action in walk_actions(definition["actions"]):
+        secure_action_data(action)
 
 
 def sanitize(archive: Path, destination: Path) -> dict[str, bytes]:
@@ -338,15 +719,19 @@ def sanitize(archive: Path, destination: Path) -> dict[str, bytes]:
                     "metadata": {"schemaName": "qih_QuotesMailbox"},
                 }
             wire_http_actions(flow)
-            # Queue lookup remains unusable until explicitly configured in the designer.
-            for action_name, action in walk_actions(actions):
-                if action_name == "List_queue":
-                    action["inputs"]["parameters"]["$filter"] = "name eq ''"
-                inputs = action.get("inputs")
-                if isinstance(inputs, (dict, str)):
-                    action.setdefault("runtimeConfiguration", {})["secureData"] = {
-                        "properties": ["inputs", "outputs"]
-                    }
+            wire_shared_mailbox(flow)
+            wire_quote_actions(flow)
+            wire_send_actions(flow)
+            used_parameters = set(re.findall(
+                r"parameters\('([^']+)'\)",
+                json.dumps({"actions": definition["actions"], "triggers": definition["triggers"]}),
+            ))
+            definition["parameters"] = {
+                name: value for name, value in definition["parameters"].items()
+                if not value.get("metadata", {}).get("schemaName") or name in used_parameters
+            }
+            for _, action in walk_actions(actions):
+                secure_action_data(action)
             guard_flow(flow)
             output[file_map[name]] = json_bytes(flow)
         else:
@@ -366,18 +751,14 @@ def sanitize(archive: Path, destination: Path) -> dict[str, bytes]:
                 for tag in ("EMailAddress", "SupportingWebsiteUrl"):
                     for node in descendants(publisher, tag):
                         set_text(node, "")
-                for address in descendants(publisher, "Address"):
-                    for child in list(address.childNodes):
-                        if child.nodeType == Node.ELEMENT_NODE:
-                            # AddressNumber is a schema ordinal, not personal data.
-                            if child.nodeName != "AddressNumber":
-                                set_text(child, "")
+                remove_nodes(publisher, ("Addresses",))
                 names = descendants(doc, "SolutionManifest")[0]
                 for node in names.childNodes:
                     if node.nodeType == Node.ELEMENT_NODE and node.nodeName in ("LocalizedNames", "Descriptions"):
                         for label in descendants(node, "LocalizedName") + descendants(node, "Description"):
                             label.setAttribute("description", "AI Quote Intake Hub")
             elif name == "customizations.xml":
+                add_review_form_section(doc)
                 remove_nodes(doc, ("AppModuleRoleMaps",))
                 for workflow in descendants(doc, "Workflow"):
                     category = text(descendants(workflow, "Category")[0])

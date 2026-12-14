@@ -218,7 +218,13 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ConfigurationError, ClientAuthenticationError, CredentialUnavailableError):
+    except ConfigurationError as exc:
+        st.error(
+            f"Configuration unavailable: {exc}. Set ENV_FILE to your private .env_<environment> "
+            "before starting Streamlit, or load its settings into the same terminal, then restart. "
+            "Changing API URL alone does not configure identity."
+        )
+    except (ClientAuthenticationError, CredentialUnavailableError):
         st.error("Identity/configuration unavailable. Check nonsecret configuration, tenant-specific az login and app-role/scope assignment.")
     except httpx.RequestError:
         st.error("API connection failed. Check that the configured API is running.")
