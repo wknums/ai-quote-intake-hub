@@ -275,10 +275,14 @@ class PowerPlatformSourceTests(unittest.TestCase):
         self.assertEqual(set(wrapper["request_schema"]["required"]), {"document_base64", "filename", "schema"})
 
     def test_quote_generation_calls_protected_mock_api_and_returns_to_review(self):
-        quote_flow = next(f for f in self.flows if "Scope_quote_api" in f["properties"]["definition"]["actions"])
+        quote_flow = next(
+            f for f in self.flows
+            if "Route_quote_or_OCR_resubmit" in f["properties"]["definition"]["actions"]
+        )
         actions = dict(PACKER.walk_actions(quote_flow["properties"]["definition"]["actions"]))
-        scope = quote_flow["properties"]["definition"]["actions"]["Scope_quote_api"]
-        self.assertEqual(scope["runAfter"], {PACKER.GUARD: ["Succeeded"]})
+        route = quote_flow["properties"]["definition"]["actions"]["Route_quote_or_OCR_resubmit"]
+        scope = route["else"]["actions"]["Scope_quote_api"]
+        self.assertEqual(route["runAfter"], {PACKER.GUARD: ["Succeeded"]})
         self.assertNotIn("Compose_premium", actions)
         http = actions["HTTP_Quote"]
         self.assertEqual(http["inputs"]["host"]["operationId"], "InvokeHttp")
@@ -326,6 +330,51 @@ class PowerPlatformSourceTests(unittest.TestCase):
                       actions["Is_high_confidence"]["expression"]["equals"][0])
         self.assertIn("qih_ConfidenceThreshold",
                       actions["Create_schedule_item"]["inputs"]["parameters"]["item/qih_lowconfidence"])
+        self.assertEqual(
+            intake["properties"]["definition"]["actions"]["Create_intake"]["inputs"][
+                "parameters"]["item/qih_ocrtargettemplate"
+            ],
+            918510100,
+        )
+
+    def test_csr_can_select_template_and_resubmit_ocr_from_original_email(self):
+        quote_flow = next(
+            f for f in self.flows
+            if "Route_quote_or_OCR_resubmit" in f["properties"]["definition"]["actions"]
+        )
+        definition = quote_flow["properties"]["definition"]
+        route = definition["actions"]["Route_quote_or_OCR_resubmit"]
+        self.assertIn(918510007, route["expression"]["equals"])
+        actions = dict(PACKER.walk_actions(route["actions"]))
+        self.assertIn("List_source_email", actions)
+        self.assertIn("List_resubmit_attachments", actions)
+        self.assertIn("_regardingobjectid_value", json.dumps(actions["List_source_email"]))
+        invoke = actions["Invoke_resubmit_OCR"]
+        self.assertEqual(invoke["inputs"]["parameters"]["request/url"], "/tools/ocr_json")
+        self.assertIn("commercial_property_schedule", json.dumps(actions["Compose_resubmit_schema"]))
+        self.assertIn("personal_lines_schedule", json.dumps(actions["Compose_resubmit_schema"]))
+        self.assertIn("Delete_existing_schedule_item", actions)
+        self.assertIn("Create_resubmitted_schedule_item", actions)
+        self.assertEqual(actions["Mark_resubmitted_verified"]["inputs"]["parameters"][
+            "item/qih_intakestage"
+        ], 918510002)
+        self.assertEqual(actions["Mark_resubmitted_review"]["inputs"]["parameters"][
+            "item/qih_intakestage"
+        ], 918510001)
+        controls = {
+            node.attrib["datafieldname"]
+            for node in self.custom.findall(".//control")
+            if node.attrib.get("datafieldname")
+        }
+        self.assertIn("qih_ocrtargettemplate", controls)
+        stage = next(
+            attr for attr in self.custom.findall(".//attribute")
+            if attr.findtext("LogicalName") == "qih_intakestage"
+        )
+        self.assertIn(
+            "Resubmit OCR",
+            [label.attrib["description"] for label in stage.findall(".//label")],
+        )
 
     def test_review_form_exposes_editable_extraction_and_draft_fields(self):
         controls = {
@@ -336,6 +385,51 @@ class PowerPlatformSourceTests(unittest.TestCase):
         self.assertTrue({
             "qih_extractedjson", "qih_extractedmarkdown", "qih_draftresponse"
         }.issubset(controls))
+        review_sections = [
+            section for section in self.custom.findall(".//section")
+            if section.attrib.get("name") in {
+                "qih_ocr_target", "qih_draft_review",
+                "qih_json_review", "qih_markdown_review",
+            }
+        ]
+        review_fields = [
+            control.attrib["datafieldname"]
+            for section in review_sections
+            for control in section.findall(".//control")
+        ]
+        self.assertEqual(
+            review_fields,
+            [
+                "qih_ocrtargettemplate",
+                "qih_draftresponse",
+                "qih_extractedjson",
+                "qih_extractedmarkdown",
+            ],
+        )
+        heights = {
+            cell.find("control").attrib["datafieldname"]: cell.attrib["rowspan"]
+            for section in review_sections
+            for cell in section.findall(".//cell")
+            if cell.find("control") is not None
+        }
+        self.assertEqual(heights["qih_draftresponse"], "2")
+        self.assertEqual(heights["qih_extractedjson"], "2")
+        self.assertTrue(all(len(section.findall(".//control")) == 1 for section in review_sections))
+
+    def test_schedule_template_catalog_preserves_common_quote_contract(self):
+        from jsonschema import Draft7Validator
+
+        templates = json.loads((PACKAGE / "blueprints/schedule-templates.json").read_bytes())
+        self.assertEqual(set(templates), {"commercial-property-schedule", "personal-lines-schedule"})
+        for key, template in templates.items():
+            with self.subTest(template=key):
+                Draft7Validator.check_schema(template["schema"])
+                props = template["schema"]["properties"]
+                self.assertIn("document_type", props)
+                self.assertIn("items", props)
+                self.assertIn("total_sum_insured", props)
+                item = props["items"]["items"]
+                self.assertTrue({"description", "sum_insured"}.issubset(item["properties"]))
 
     def test_extraction_schema_matches_environment_variable(self):
         schema = json.loads(self.env["qih_MotorFleetScheduleSchema"].findtext("defaultvalue"))

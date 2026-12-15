@@ -3,6 +3,7 @@
   "connector": "/providers/Microsoft.PowerApps/apis/shared_webcontentsv2",
   "connection_authentication": "HTTP With Microsoft Entra ID: Connect directly (cloud-services), signed-in user with explicit delegated consent; not the preauthorized connector. No gateway, certificate, client credential, key or Authorization header.",
   "response_transport": "Send Accept: text/plain on /tools/classify, /tools/ocr and /tools/ocr_json. The API returns the same validated JSON as UTF-8 text so the connector preserves required null-valued fields at every nesting level. Parse with json(string(body(...))); default application/json and Streamlit contracts are unchanged. Require the updated API before using these actions.",
+  "schedule_templates": "Use power-platform/blueprints/schedule-templates.json for CSR-selectable commercial property and personal lines schemas. The default motor-fleet schema remains in qih_MotorFleetScheduleSchema. All templates deliberately preserve the common Quote Intake/Schedule Item output contract.",
   "classifier_connection_reference": "qih_http_api",
   "api_connection_reference": "qih_http_api",
   "success_response_schema": {
@@ -11,6 +12,7 @@
     "properties": {
       "success": {"type": "boolean", "enum": [true]},
       "data": {"type": "object"},
+      "formatted_data": {"type": "string"},
       "error": {"type": "null"},
       "confidence": {
         "type": "object",

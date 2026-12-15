@@ -366,7 +366,8 @@
               "item/qih_lineofbusiness": "@body('Parse_classification')?['line_of_business']",
               "item/qih_receivedon": "@triggerOutputs()?['body/createdon']",
               "item/qih_targetschemakey": "motor-fleet-schedule",
-              "item/qih_targetschemaversion": "1"
+              "item/qih_targetschemaversion": "1",
+              "item/qih_ocrtargettemplate": 918510100
             },
             "authentication": "@parameters('$authentication')"
           },
@@ -452,6 +453,9 @@
                         },
                         "data": {
                           "type": "object"
+                        },
+                        "formatted_data": {
+                          "type": "string"
                         },
                         "error": {
                           "type": "null"
@@ -1146,6 +1150,9 @@
                 },
                 "data": {
                   "type": "object"
+                },
+                "formatted_data": {
+                  "type": "string"
                 },
                 "error": {
                   "type": "null"

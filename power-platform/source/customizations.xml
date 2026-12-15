@@ -1061,7 +1061,7 @@
                       <Description description="" languagecode="1033"/>
                     </Descriptions>
                   </option>
-                </options>
+                <option value="918510007" ExternalValue="" IsHidden="0"><labels><label description="Resubmit OCR" languagecode="1033"/></labels><Descriptions><Description description="" languagecode="1033"/></Descriptions></option></options>
               </optionset>
               <displaynames>
                 <displayname description="Intake Stage" languagecode="1033"/>
@@ -1741,7 +1741,52 @@
                 <Description description="Time zone code that was in use when the record was created." languagecode="1033"/>
               </Descriptions>
             </attribute>
-          </attributes>
+          <attribute PhysicalName="qih_OCRTargetTemplate">
+  <Type>picklist</Type>
+  <Name>qih_ocrtargettemplate</Name>
+  <LogicalName>qih_ocrtargettemplate</LogicalName>
+  <RequiredLevel>none</RequiredLevel>
+  <DisplayMask>ValidForAdvancedFind|ValidForForm|ValidForGrid</DisplayMask>
+  <ImeMode>auto</ImeMode>
+  <ValidForUpdateApi>1</ValidForUpdateApi>
+  <ValidForReadApi>1</ValidForReadApi>
+  <ValidForCreateApi>1</ValidForCreateApi>
+  <IsCustomField>1</IsCustomField>
+  <IsAuditEnabled>1</IsAuditEnabled>
+  <IsSecured>0</IsSecured>
+  <IntroducedVersion>1.0.0.0</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <IsRenameable>1</IsRenameable>
+  <CanModifySearchSettings>1</CanModifySearchSettings>
+  <CanModifyRequirementLevelSettings>1</CanModifyRequirementLevelSettings>
+  <CanModifyAdditionalSettings>1</CanModifyAdditionalSettings>
+  <SourceType>0</SourceType>
+  <IsGlobalFilterEnabled>0</IsGlobalFilterEnabled>
+  <IsSortableEnabled>0</IsSortableEnabled>
+  <CanModifyGlobalFilterSettings>1</CanModifyGlobalFilterSettings>
+  <IsDataSourceSecret>0</IsDataSourceSecret>
+  <AutoNumberFormat/>
+  <IsSearchable>1</IsSearchable>
+  <IsFilterable>0</IsFilterable>
+  <IsRetrievable>0</IsRetrievable>
+  <IsLocalizable>0</IsLocalizable>
+  <AppDefaultValue>918510100</AppDefaultValue>
+  <optionset Name="qih_quoteintake_qih_ocrtargettemplate">
+    <OptionSetType>picklist</OptionSetType>
+    <IntroducedVersion>1.0.0.0</IntroducedVersion>
+    <IsCustomizable>1</IsCustomizable>
+    <ExternalTypeName/>
+    <displaynames><displayname description="OCR Target Template" languagecode="1033"/></displaynames>
+    <Descriptions><Description description="" languagecode="1033"/></Descriptions>
+    <options>
+      <option value="918510100" ExternalValue="" IsHidden="0"><labels><label description="Motor Fleet" languagecode="1033"/></labels><Descriptions><Description description="" languagecode="1033"/></Descriptions></option>
+      <option value="918510101" ExternalValue="" IsHidden="0"><labels><label description="Commercial Property" languagecode="1033"/></labels><Descriptions><Description description="" languagecode="1033"/></Descriptions></option>
+      <option value="918510102" ExternalValue="" IsHidden="0"><labels><label description="Personal Lines" languagecode="1033"/></labels><Descriptions><Description description="" languagecode="1033"/></Descriptions></option>
+    </options>
+  </optionset>
+  <displaynames><displayname description="OCR Target Template" languagecode="1033"/></displaynames>
+  <Descriptions><Description description="CSR-selected schema used when resubmitting the original attachment to OCR." languagecode="1033"/></Descriptions>
+</attribute></attributes>
           <EntitySetName>qih_quoteintakes</EntitySetName>
           <IsDuplicateCheckSupported>1</IsDuplicateCheckSupported>
           <IsBusinessProcessEnabled>1</IsBusinessProcessEnabled>
@@ -2072,7 +2117,7 @@
                             </row>
                           </rows>
                         </section>
-                        <section name="qih_ocr_quote_review" id="d63cf10d-54c4-4ef4-8e2e-3bba4474a101" IsUserDefined="1" locklevel="0" showlabel="true" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115"><labels><label description="OCR and Quote Review" languagecode="1033"/></labels><rows><row><cell locklevel="0" id="{cf8fb3d0-bd34-4bfe-9e31-c8dd17e8b502}" rowspan="8" colspan="1" auto="false"><labels><label description="Extracted JSON" languagecode="1033"/></labels><control id="qih_extractedjson" classid="{E0DECE4B-6FC8-4A8F-A065-082708572369}" datafieldname="qih_extractedjson" disabled="false"/></cell></row><row><cell locklevel="0" id="{6c1b3fca-dd83-4c50-8d65-8f6bb6d99251}" rowspan="6" colspan="1" auto="false"><labels><label description="Extracted Markdown" languagecode="1033"/></labels><control id="qih_extractedmarkdown" classid="{E0DECE4B-6FC8-4A8F-A065-082708572369}" datafieldname="qih_extractedmarkdown" disabled="false"/></cell></row><row><cell locklevel="0" id="{fdb7e2ae-5f3f-4af4-8550-6d6edb2b4c37}" rowspan="6" colspan="1" auto="false"><labels><label description="Draft Response" languagecode="1033"/></labels><control id="qih_draftresponse" classid="{E0DECE4B-6FC8-4A8F-A065-082708572369}" datafieldname="qih_draftresponse" disabled="false"/></cell></row></rows></section><section name="null_section_5" id="73f6b240-b49e-414d-aee7-12afa739e6bb" IsUserDefined="0" locklevel="0" showlabel="true" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115">
+                        <section name="qih_ocr_target" id="d63cf10d-54c4-4ef4-8e2e-3bba4474a101" IsUserDefined="1" locklevel="0" showlabel="false" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115"><labels><label description="OCR Target Template" languagecode="1033"/></labels><rows><row><cell locklevel="0" id="{998d1d8e-5f3e-4a7e-9d8e-67f5d1f0c541}" rowspan="1" colspan="1" auto="false"><labels><label description="OCR Target Template" languagecode="1033"/></labels><control id="qih_ocrtargettemplate" classid="{3EF39988-22BB-4F0B-BBBE-64B5A3748AEE}" datafieldname="qih_ocrtargettemplate" disabled="false"/></cell></row></rows></section><section name="qih_draft_review" id="2d8df1d9-a1e8-45fa-a5e1-0f43ebf4e2ec" IsUserDefined="1" locklevel="0" showlabel="false" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115"><labels><label description="Draft Response" languagecode="1033"/></labels><rows><row><cell locklevel="0" id="{fdb7e2ae-5f3f-4af4-8550-6d6edb2b4c37}" rowspan="2" colspan="1" auto="false"><labels><label description="Draft Response" languagecode="1033"/></labels><control id="qih_draftresponse" classid="{E0DECE4B-6FC8-4A8F-A065-082708572369}" datafieldname="qih_draftresponse" disabled="false"/></cell></row></rows></section><section name="qih_json_review" id="58a37f5e-91b0-4ed1-9787-fd8e4dbe7628" IsUserDefined="1" locklevel="0" showlabel="false" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115"><labels><label description="Extracted JSON" languagecode="1033"/></labels><rows><row><cell locklevel="0" id="{cf8fb3d0-bd34-4bfe-9e31-c8dd17e8b502}" rowspan="2" colspan="1" auto="false"><labels><label description="Extracted JSON" languagecode="1033"/></labels><control id="qih_extractedjson" classid="{E0DECE4B-6FC8-4A8F-A065-082708572369}" datafieldname="qih_extractedjson" disabled="false"/></cell></row></rows></section><section name="qih_markdown_review" id="755b9c17-cf4f-4a0f-96d3-c8dcaeb26dc7" IsUserDefined="1" locklevel="0" showlabel="false" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115"><labels><label description="Extracted Markdown" languagecode="1033"/></labels><rows><row><cell locklevel="0" id="{6c1b3fca-dd83-4c50-8d65-8f6bb6d99251}" rowspan="2" colspan="1" auto="false"><labels><label description="Extracted Markdown" languagecode="1033"/></labels><control id="qih_extractedmarkdown" classid="{E0DECE4B-6FC8-4A8F-A065-082708572369}" datafieldname="qih_extractedmarkdown" disabled="false"/></cell></row></rows></section><section name="null_section_5" id="73f6b240-b49e-414d-aee7-12afa739e6bb" IsUserDefined="0" locklevel="0" showlabel="true" showbar="false" layout="varwidth" celllabelalignment="Left" celllabelposition="Left" columns="1" labelwidth="115">
                           <labels>
                             <label description="New Section" languagecode="1033"/>
                           </labels>

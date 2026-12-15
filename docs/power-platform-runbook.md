@@ -449,6 +449,14 @@ direct model calls, exported connections or alternate-key fallback.
     children; partial writes must not mark the parent verified. Retry transient
     errors with bounds, not blindly retry record creation. Until this is built,
     require manual verification for all extracted rows.
+14. For low-confidence OCR, the receiving CSR can select **Motor Fleet**,
+    **Commercial Property** or **Personal Lines** in OCR Target Template, save,
+    and set Intake Stage to **Resubmit OCR**. QIH-2 retrieves the linked original
+    email attachment, selects the matching bundled JSON Schema, reruns
+    `/tools/ocr_json`, replaces the old Schedule Item rows and routes by the same
+    overall/item confidence and missing-field policy. If the result is Data
+    Verified, the current rows proceed to `/tools/quote`. The stage and target
+    key remain auditable; no second attachment upload is required.
 
 ## 7. Rebuild quote, approval and send gates
 

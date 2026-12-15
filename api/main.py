@@ -1,6 +1,7 @@
 """Launch from repository root: python -m uvicorn api.main:app."""
 
 import logging
+import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -265,7 +266,9 @@ async def ocr_json(
 async def tool_ocr_json(request: OcrJsonRequest, http_request: Request):
     target = validate_schema(request.target_schema)
     document = decode_document(request.document_base64, request.filename)
-    return tool_response(await structured_ocr(document, target), http_request)
+    content = await structured_ocr(document, target)
+    content["formatted_data"] = json.dumps(content["data"], ensure_ascii=False, indent=2)
+    return tool_response(content, http_request)
 
 
 @app.post("/tools/classify")

@@ -190,6 +190,7 @@ def test_valid_signed_app_and_delegated_tokens(runtime, signing_key, monkeypatch
         "success": True, "data": {"value": "synthetic"}, "error": None,
         "confidence": {"score": 0.9, "source": "model_self_reported", "calibrated": False},
         "ocr_confidence": None,
+        "formatted_data": '{\n  "value": "synthetic"\n}',
     }
 
 
@@ -242,7 +243,9 @@ def test_native_multipart_and_json_adapters_are_equivalent(runtime, signing_key,
         "schema_file": ("schema.json", json.dumps(SCHEMA), "application/json"),
     })
     assert response.status_code == wrapped.status_code == schema_file.status_code == 200
-    assert response.json() == wrapped.json() == schema_file.json()
+    assert response.json() == schema_file.json()
+    assert response.json() == {key: value for key, value in wrapped.json().items() if key != "formatted_data"}
+    assert wrapped.json()["formatted_data"] == '{\n  "value": "synthetic"\n}'
     assert calls[0] == calls[1] == calls[2]
     assert calls[0][0] == "/providers/mistral/azure/ocr"
     assert calls[0][1]["model"] == "ocr-deployment"
@@ -275,6 +278,9 @@ def test_power_platform_parser_accepts_current_api_success_envelopes(runtime, si
         assert response.status_code == 200
         assert response.headers["content-type"].startswith(accept)
         validator.validate(response.json())
+        if path == "/tools/ocr_json":
+            assert response.json()["formatted_data"].startswith("{\n  ")
+            assert json.loads(response.json()["formatted_data"]) == response.json()["data"]
         assert response.json()["error"] is None
         assert response.json()["confidence"] == {"score": 0.9, "source": "model_self_reported", "calibrated": False}
         if path == "/tools/classify":

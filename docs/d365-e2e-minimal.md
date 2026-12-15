@@ -50,7 +50,10 @@ Assign:
 The main form exposes:
 
 - original Email timeline;
-- extracted Markdown and editable Extracted JSON;
+- extracted Markdown and editable, indented Extracted JSON (the validated
+  `data` object is unchanged);
+- OCR Target Template dropdown (Motor Fleet, Commercial Property or Personal
+  Lines);
 - editable Schedule Item grid;
 - review reason, confidence and stage;
 - total/premium and editable Draft Response.
@@ -93,6 +96,24 @@ contract.
 3. The CSR sets the stage to **Data Verified**. That change resubmits the
    corrected D365 data to `/tools/quote`.
 4. A successful quote returns to **Quote Ready for Approval**.
+
+To OCR the same original attachment with a different target template:
+
+1. Keep the linked Email on the intake; do not upload another copy.
+2. Choose the appropriate **OCR Target Template** on the intake and save.
+3. Set **Intake Stage = Resubmit OCR** and save.
+4. QIH-2 resolves the linked Email's first qualifying attachment, runs
+   `/tools/ocr_json` with the selected schema, removes the previous Schedule
+   Item rows, and creates the replacement extraction rows.
+5. The result routes to **Data Verified** when all configured confidence and
+   missing-field checks pass; otherwise it returns to **Needs Review** with the
+   selected template named in the reason.
+6. If Data Verified, the same QIH-2 run path automatically calls `/tools/quote`
+   again using the replacement rows.
+
+The picker changes the target template only; it does not replace the original
+Email or attachment. Supported template metadata is in
+`power-platform/blueprints/schedule-templates.json`.
 
 Schedule Item rows are the item-level source of truth for manual corrections.
 Edited parent fields and reviewed JSON metadata provide the remaining request

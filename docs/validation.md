@@ -2,7 +2,7 @@
 
 ## D365/API synchronization checks
 
-- Full suite: **337 tests and 66 subtests passed** with warnings treated as
+- Full suite: **339 tests and 90 subtests passed** with warnings treated as
   errors, including original-archive reproduction and the protected mock quote
   API. Earlier grouped counts are historical, not additive.
 - Same-tenant defaults and a separate D365 token issuer are covered, including
@@ -32,12 +32,22 @@
   Offline/live validation verified strict ZAR input, deterministic 3.5% pricing,
   decimal rounding, HTML escaping, text/JSON transport and the generated draft.
   A synthetic total of 100000 returned an indicative premium of 3500.
-- Earlier Playwright checks exercised the existing Streamlit API through OCR Text and two-stage
-  Structured OCR using a synthetic one-page fleet PDF. OCR preserved its text;
-  schema-based extraction returned the synthetic insured, one item and the
-  expected sum insured/total, with both confidence displays. The current
-  interactive acceptance used desktop-browser automation and direct API checks,
-  **not Playwright**, which was unavailable in the current toolset.
+- CSR-selectable OCR templates and Resubmit OCR were added. The live form,
+  metadata and QIH-2 flow were read back in insurance-2. A low-confidence intake
+  was switched to Personal Lines and Resubmit OCR; the original linked Email
+  attachment was rerun, the prior Schedule Item was replaced, the target key
+  and `document_type` became `personal-lines-schedule` /
+  `personal_lines_schedule`, and the still-incomplete result correctly returned
+  to Needs Review with the selected template in the reason.
+- Playwright checks exercised the existing Streamlit API through OCR Text and
+  two-stage Structured OCR using a synthetic one-page fleet PDF. OCR preserved
+  its text; schema-based extraction returned the synthetic insured, one item and
+  the expected sum insured/total, with both confidence displays. Playwright was
+  later run against the live model-driven Quote Intake form from a fresh
+  browser profile after the form was published. Draft Response, Extracted JSON
+  and Extracted Markdown were all mounted and visible; the JSON control was
+  populated with multiline, parseable indented JSON. A fresh profile is required
+  to avoid the stale form metadata cached by an already-open Dynamics session.
 - A new sandbox and secretless D365-directory resource registration were
   provisioned. The registration's v2 token setting, delegated scope, Invoke
   role, optional identity claim and CLI preauthorization were read back.
@@ -88,6 +98,14 @@
   Markdown, Draft Response and the editable Schedule Item grid. This is the
   same human-review path as the original runbook; corrected rows are included in
   the quote request.
+- `Extracted JSON` is displayed as indented JSON from the existing
+  `/tools/ocr_json` response. The route still returns the same validated `data`
+  object; a separate `formatted_data` display copy is returned only by that OCR
+  JSON adapter. No new endpoint or formatting API was introduced. Existing
+  Dataverse records were backfilled with equivalent indentation, and the CSR
+  form now uses independent sections for Draft Response, Extracted JSON and
+  Markdown so the tall rich-text control cannot overlap or suppress the JSON
+  control.
 - **Full D365 outbound acceptance passed.** After explicit approval, one clean
   quote was changed to Approved - Send. QIH-3 resolved the queue by the configured
   shared mailbox address, created and sent one outgoing Dataverse Email, linked
